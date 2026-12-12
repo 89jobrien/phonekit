@@ -1,0 +1,47 @@
+project: phonekit
+id: phoneki
+updated: 20261212.183622
+
+items:
+  - id: phoneki-1
+    name: generalize-mac-tunnel-default
+    priority: P1
+    status: open
+    title: Remove hardcoded phone IP fallback in phonekit-mac tunnel
+    description: tunnel() falls back to 100.72.96.9 when phone_ip is unset in ~/.swiftbar/phonekit.conf; replace with a generic placeholder so published source carries no personal tailnet IP.
+    files: [mac/src/main.rs]
+  - id: phoneki-2
+    name: termux-boot-persistence
+    priority: P1
+    status: open
+    title: Install Termux:Boot so services return after reboot without opening Termux
+    description: Boot script already exists at ~/.termux/boot/sshd on the phone; Termux:Boot app is not installed (sideload APK flow used previously for Termux:API). Also confirm Termux battery usage is Unrestricted so Samsung does not freeze it in background.
+  - id: phoneki-3
+    name: pmtiles-vector-map
+    priority: P2
+    status: open
+    title: Stretch — PMTiles vector map with vendored MapLibre
+    description: Current map is interactive raster pan/zoom over the private tile proxy. Vector upgrade needs a PMTiles pack source decision (e.g. Protomaps regional build), vendored maplibre-gl JS/CSS embedded in the binary, and a basemap style.
+    files: [src/domain.rs, src/infra.rs]
+  - id: phoneki-4
+    name: termux-api-bind-fix
+    priority: P2
+    status: open
+    title: Stretch — matched-source Termux reinstall to unlock Termux:API
+    description: Play-signed Termux cannot bind F-Droid Termux:API (signature mismatch verified via installer=com.android.vending plus bind failure logs). Reinstall both from F-Droid with a selective home backup first to unlock location/SMS/notifications/camera/real clipboard. Destructive; needs explicit go-ahead.
+  - id: phoneki-5
+    name: roadmap-13-15
+    priority: P2
+    status: open
+    title: Roadmap 13-15 — clipboard sync-back, page auto-refresh/favicon, Mac desktop alerts
+    description: Deferred by user 2026-12-12. Clipboard sync-back (watch clipboard.txt to Mac), settings-driven auto-refresh plus emoji favicon, launchd watcher posting macOS notifications for new Notes .alerts files.
+
+log:
+  - date: 20261212.133622
+    session: 1
+    summary: Built phonekit + phonekit-mac end-to-end (status page, photo pipeline, location, tiles, hooks, settings), moved phone config to TOML, and published both crates to GitHub + crates.io (phonekit 0.1.1, phonekit-mac 0.1.0).
+    commits:
+      - sha: 017b406
+        branch: main
+      - sha: 7d2ec3c
+        branch: main

@@ -1,0 +1,85 @@
+# phonekit
+
+A tailnet toolkit for a phone that lives on the road full-time: a Rust daemon + CLI that
+runs in Termux on Android, plus a macOS companion for operating it. Built for
+a Galaxy S25 living in an RV — status page with map, photo pipeline, location
+logging, and everything reachable over Tailscale.
+
+## Crates
+
+| Crate                   | Runs on          | What it does                                                                       |
+| ----------------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| `phonekit`              | Android (Termux) | Daemon + CLI: status page, photo watcher, location, gallery, hooks                 |
+| `phonekit-mac` (`mac/`) | macOS            | Companion: doctor, tunnel supervisor, thumbnail pre-generation, deploy/smoke/check |
+
+## Features
+
+- **Status page** (`phonekit serve`): battery/disk/uptime/services/Syncthing
+  state, location + age, odometer, driving detection, battery sparkline,
+  notes rendering, photo gallery with server-side thumbnails, interactive
+  map. Hooks: clipboard set, battery JSON, sync-now, check-ins, OwnTracks ingest.
+- **Photo pipeline**: watch DCIM → rsync new files to the Mac; EXIF index
+  (`index-photos`), blake3 dedupe report + quarantine, EXIF-date renaming.
+- **Location**: OwnTracks HTTP posts and/or GPS Logger GPX exports, history
+  with 100 ft dedupe, trip odometer, geofence arrival/departure alerts,
+  geo-stamped check-ins into the synced notes vault.
+- **Tiles**: disk cache → local `.mbtiles` packs → server-side fetch, so
+  browsers only ever talk to the phone over the tailnet.
+- **Ops**: hourly battery/netinfo logs with low-battery duty cycling, storage
+  reports, QR generation, git bundle backups, log shipping, bandwidth tests,
+  audit log of actions.
+- **Settings page** (`/settings`) backed by `~/.phonekit.conf`.
+
+## Requirements
+
+- Android phone with Termux (`pkg install rust clang openssh curl rsync`)
+- Tailscale on phone + Mac (the page binds the phone's tailnet IP)
+- macOS for `phonekit-mac` (optional)
+
+## Quickstart (phone)
+
+```sh
+pkg install rust clang openssh curl rsync git
+git clone https://github.com/89jobrien/phonekit ~/phonekit
+cd ~/phonekit && cargo build --release
+# run under termux-services (runsv): phonekit watch / phonekit serve
+```
+
+## Quickstart (Mac)
+
+```sh
+cargo install phonekit-mac   # or build from mac/ in this repo
+phonekit-mac doctor          # verifies tailscaled, tunnel, page, cron
+phonekit-mac tunnel          # self-healing SSH tunnel localhost:8399 -> phone
+```
+
+## Configuration
+
+Phone — `~/.phonekit.conf` (key=value, `#` comments; edits apply live for
+the page, watch restart for `watch_quiet_secs`):
+
+| Key                                                   | Default                             |
+| ----------------------------------------------------- | ----------------------------------- |
+| `device_name`                                         | `Joseph's Galaxy S25`               |
+| `watch_quiet_secs`                                    | `60` (clamped 5–3600)               |
+| `tile_fetch_enabled`                                  | `true`                              |
+| `mac_host`                                            | `user@mac.example`                  |
+| `mac_key`                                             | Termux SSH key path                 |
+| `mac_backup_dir`                                      | `/path/to/mac-backup`               |
+| `serve_addr`                                          | `127.0.0.1:8399` (phone tailnet IP) |
+| `geofence_lat` / `geofence_lon` / `geofence_radius_m` | unset (off) / `500`                 |
+
+Mac — `~/.swiftbar/phonekit.conf`: `map_provider=apple|google|both|none`,
+`phone_ip`, `phone_port` (tunnel target).
+
+## Development
+
+```sh
+phonekit-mac check     # fmt + test + clippy for both crates (Mac)
+phonekit-mac deploy    # rsync to phone, build, install, restart services
+phonekit-mac smoke     # live checks against the running page
+```
+
+## License
+
+Dual-licensed under MIT or Apache-2.0. See `LICENSE-MIT` and `LICENSE-APACHE`.

@@ -1,6 +1,6 @@
 project: phonekit
 id: phoneki
-updated: 20261212.183622
+updated: 20261212.142321
 
 items:
   - id: phoneki-1
@@ -10,6 +10,10 @@ items:
     title: Remove hardcoded phone IP fallback in phonekit-mac tunnel
     description: tunnel() falls back to 100.72.96.9 when phone_ip is unset in ~/.swiftbar/phonekit.conf; replace with a generic placeholder so published source carries no personal tailnet IP.
     files: [mac/src/main.rs]
+    extra:
+      - date: 20261212.142321
+        type: note
+        note: File moved to crates/phonekit-mac/src/main.rs by the workspace restructure on branch feat/rust-workspace (uncommitted at time of writing).
   - id: phoneki-2
     name: termux-boot-persistence
     priority: P1
@@ -35,8 +39,36 @@ items:
     status: open
     title: Roadmap 13-15 — clipboard sync-back, page auto-refresh/favicon, Mac desktop alerts
     description: Deferred by user 2026-12-12. Clipboard sync-back (watch clipboard.txt to Mac), settings-driven auto-refresh plus emoji favicon, launchd watcher posting macOS notifications for new Notes .alerts files.
+  - id: phoneki-6
+    name: execute-hexagonal-plan
+    priority: P1
+    status: open
+    title: Execute hexagonal-completion plan t1-t10 (GitHub issues #1-#7)
+    description: Approved design docs/designs/2026-12-12-hexagonal-completion-design.md; plan .ctx/godmode/plans/2026-12-12-hexagonal-completion.md ingested as godmode tasks t1-t10 (next runnable t1). Covers domain/infra module splits, 5 new ports, 6 services, constructor injection, HttpServer extraction, Content-Length body read.
+    files: [docs/designs/2026-12-12-hexagonal-completion-design.md, .ctx/godmode/plans/2026-12-12-hexagonal-completion.md]
+  - id: phoneki-7
+    name: approve-testing-workspace-designs
+    priority: P2
+    status: open
+    title: Review and approve testing + workspace-followups design docs, then plan milestones 2-3
+    description: docs/designs/2026-12-12-testing-dimensions-design.md (issues #8-#14) and docs/designs/2026-12-12-workspace-followups-design.md (issues #15-#16) written but not yet approved; user approved hexagonal design only on 2026-12-12. On approval, run writing-plans + ingest for each.
+    files: [docs/designs/2026-12-12-testing-dimensions-design.md, docs/designs/2026-12-12-workspace-followups-design.md]
+  - id: phoneki-8
+    name: workspace-branch-ci-green
+    priority: P1
+    status: open
+    title: Push feat/rust-workspace and get first CI run green, then open PR to main
+    description: Workspace restructure, stubs, designs and plan on feat/rust-workspace are uncommitted and never compiled (local cargo barred by CLAUDE.md; only taskit check fmt + manifest parsing verified). Push branch, fix CI fmt/clippy/nextest failures in stub tests, regenerate and commit Cargo.lock, open PR.
+    files: [Cargo.toml, .github/workflows/ci.yml]
+    extra:
+      - date: 20261212.142321
+        type: discovery
+        note: Cargo.lock is listed in .gitignore, so committing the regenerated lockfile for issue #15 needs git add -f Cargo.lock or removing that ignore entry.
 
 log:
+  - date: 20261212.142321
+    session: 2
+    summary: Migrated phonekit to a 4-crate Rust workspace (domain/infra/binary/mac) with SOLID and testing TODO stubs, ran SOLID and seven-dimension testing audits, filed 16 GitHub issues under 3 milestones, wrote 3 design docs (hexagonal approved), and ingested the 10-task hexagonal plan as godmode t1-t10.
   - date: 20261212.133622
     session: 1
     summary: Built phonekit + phonekit-mac end-to-end (status page, photo pipeline, location, tiles, hooks, settings), moved phone config to TOML, and published both crates to GitHub + crates.io (phonekit 0.1.1, phonekit-mac 0.1.0).

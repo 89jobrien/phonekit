@@ -55,8 +55,22 @@ phonekit-mac tunnel          # self-healing SSH tunnel localhost:8399 -> phone
 
 ## Configuration
 
-Phone — `~/.phonekit.conf` (key=value, `#` comments; edits apply live for
-the page, watch restart for `watch_quiet_secs`):
+Phone — `~/.phonekit.toml` (edits apply live for the page, watch restart
+for `watch_quiet_secs`; legacy `~/.phonekit.conf` key=value still read as
+fallback when no TOML file exists):
+
+```toml
+device_name = "My Phone"
+watch_quiet_secs = 60
+tile_fetch_enabled = true
+mac_host = "user@mac.example"
+serve_addr = "127.0.0.1:8399"
+
+[geofence]
+lat = 34.5
+lon = -79.3
+radius_m = 1000
+```
 
 | Key                                                   | Default                             |
 | ----------------------------------------------------- | ----------------------------------- |

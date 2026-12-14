@@ -1,0 +1,24 @@
+[package]
+name = "phonekit-infra"
+version = "0.1.1"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "phonekit infrastructure adapters: Termux probes, rsync photo sync, HTTP server, tile store, config persistence"
+readme = "README.md"
+keywords = ["termux", "android", "tailscale"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+phonekit-domain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+pulldown-cmark.workspace = true
+kamadak-exif.workspace = true
+blake3.workspace = true
+sha2.workspace = true
+rusqlite.workspace = true
+qrcode.workspace = true
+image.workspace = true

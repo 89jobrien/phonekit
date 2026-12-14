@@ -1,0 +1,78 @@
+# AGENTS.md
+
+Tailnet toolkit for a phone in an RV: Rust daemon/CLI for Termux on Android
+(Galaxy S25) plus a macOS companion. Hexagonal workspace, edition 2021
+(TODO: bump to 2024).
+
+## Layout
+
+- `crates/phonekit-domain` — pure logic + ports. **Zero external deps by
+  design** (`Cargo.toml` dependency section is intentionally empty): no
+  serde, no chrono, no rusqlite. Hand-rolled parsers live here
+  (`parse_iso8601_epoch`, `parse_termux_location`, `parse_last_gpx_point`)
+  with unit tests next to them. Don't add crates here.
+- `crates/phonekit-infra` — adapters: Termux probes, HTTP server, rsync,
+  config store, tile store, SQLite location store.
+- `crates/phonekit` — composition-root binary (wiring + CLI dispatch only).
+- `crates/phonekit-mac` — macOS companion: `doctor`, `tunnel`, `ingest`,
+  `locate`, `pregen`, `deploy`, `smoke`, `check`, `swiftbar`.
+- Outstanding rework is stubbed as `TODO(solid…` / `TODO(testing…`
+  comments; grep them before starting structural work. Designs in `docs/designs/`.
+
+## Verify
+
+- Local `cargo` build/check/test/clippy are blocked here by policy; CI
+  (`.github/workflows/ci.yml`: fmt → clippy `-D warnings` → nextest) is the
+  gate. The only allowed local gate is `taskit check fmt`.
+- Installing the Mac binary: `taskit install --path crates/phonekit-mac`
+  (raw `cargo install` is denied).
+- CI runs on pushes to `main`/`develop` and PRs. Branch flow:
+  `develop` → `staging` → auto-merge to `main` once checks pass. Never
+  commit directly to `staging` or `main`; they only receive promotions.
+
+## Location data (hard-earned)
+
+- **Single-writer SQLite, never Syncthing-synced** (SQLite locking over
+  synced filesystems corrupts). Mac holds the canonical DB at
+  `~/.tailscale/phonekit-mac/phonekit.db`; the phone keeps an outbox at
+  `~/phonekit.db` and pushes rows via `POST /events` to the Mac.
+- Schema contract + `LocationRecord` types: `phonekit-domain/src/location_record.rs`
+  (`SCHEMA_SQL`). rusqlite adapter + outbox push: `phonekit-infra/src/location_store.rs`.
+- Mac ingest daemon runs under launchd `com.phonekit.mac-ingest`; tailnet
+  exposure is raw TCP: `tailscale serve --tcp=8401 tcp://127.0.0.1:8401`.
+  HTTP serve routes by Host header and 404s the bare tailnet IP.
+- Trip miles are per-device (phone and Mac travel together; max wins)
+  and exclude `ipgeo` rows (city-level, can be hundreds of miles off).
+- Legacy JSONL (`owntracks-history.jsonl`, `owntracks-last.json`) is
+  imported into the DB at startup; the phone still writes it for the page.
+- OwnTracks on Android replays its cached fix (same `tst`, frozen `batt`;
+  `m` is its monitoring-mode field, not fix freshness). Handlers must keep
+  rejecting stale replays; never "fix" this by accepting any POST (it
+  rewinds/truncates the stored fix).
+- GPS Logger GPX files are meant to arrive via Syncthing into
+  `~/.tailscale/data/gps-logger` (folder created; pairing not yet set up).
+
+## Environment quirks
+
+- `tailscale` on the Mac needs `--socket=$HOME/.tailscale/tailscaled.sock`
+  (CLI-only userspace daemon). `*.ts.net` MagicDNS names do NOT resolve on
+  the Mac (no GUI app to install the DNS redirect) — use the tailnet IP or
+  localhost. SOCKS proxy is `localhost:1055`.
+- Phone SSH: `ssh -F ~/.tailscale/config/ssh-phone-config phone`.
+- Termux services are supervised by `runsvdir $PREFIX/var/service`
+  (termux-services). They die when the Termux uid is killed (Samsung app
+  freezer) — keep Termux foregrounded while working remotely, and revive
+  with `termux-wake-lock` + `runsvdir ../usr/var/service &`.
+- `termux-location` needs the Termux:API app from F-Droid; the Play-Store
+  "stub" build only prints "not yet available on Google Play".
+- `phonekit-mac deploy` rsyncs `~/dev/phonekit` to the phone and builds
+  there; the workspace-layout deploy is not yet proven on-device.
+
+## Tests
+
+- CI: `cargo nextest run --workspace`. Many integration/property/
+  conformance tests are `#[ignore]` stubs with planned cases in their
+  module docs — "all ignored" is not coverage. Live tests need the phone.
+- Fuzz targets in `fuzz/` are excluded from the workspace and need nightly
+  `cargo-fuzz`: `cargo +nightly fuzz run <target> -- -max_total_time=60`.
+  Never delete a crashing corpus input; minimise it into a regression.

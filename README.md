@@ -7,10 +7,19 @@ logging, and everything reachable over Tailscale.
 
 ## Crates
 
-| Crate                   | Runs on          | What it does                                                                       |
-| ----------------------- | ---------------- | ---------------------------------------------------------------------------------- |
-| `phonekit`              | Android (Termux) | Daemon + CLI: status page, photo watcher, location, gallery, hooks                 |
-| `phonekit-mac` (`mac/`) | macOS            | Companion: doctor, tunnel supervisor, thumbnail pre-generation, deploy/smoke/check |
+| Crate                                   | Runs on          | What it does                                                                       |
+| --------------------------------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| `phonekit`                              | Android (Termux) | Daemon + CLI: status page, photo watcher, location, gallery, hooks                 |
+| `phonekit-mac` (`crates/phonekit-mac/`) | macOS            | Companion: doctor, tunnel supervisor, thumbnail pre-generation, deploy/smoke/check |
+
+Workspace layout (hexagonal): `crates/phonekit-domain` is pure logic +
+port traits with zero external dependencies, `crates/phonekit-infra`
+holds the adapters (Termux probes, rsync, HTTP server, config store),
+`crates/phonekit` is the composition-root binary, and
+`crates/phonekit-mac` is the macOS companion. Outstanding SOLID/testing
+work items are stubbed as TODO comments in each crate (search `TODO(solid`
+and `TODO(testing`); fuzz targets live in `fuzz/` (excluded from the
+workspace, nightly `cargo-fuzz` only).
 
 ## Features
 
@@ -48,7 +57,7 @@ cd ~/phonekit && cargo build --release
 ## Quickstart (Mac)
 
 ```sh
-cargo install phonekit-mac   # or build from mac/ in this repo
+cargo install phonekit-mac   # or build from crates/phonekit-mac/ in this repo
 phonekit-mac doctor          # verifies tailscaled, tunnel, page, cron
 phonekit-mac tunnel          # self-healing SSH tunnel localhost:8399 -> phone
 ```

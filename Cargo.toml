@@ -1,19 +1,27 @@
-[package]
-name = "phonekit"
-version = "0.1.1"
+# phonekit workspace root (virtual manifest).
+# Crate split (hexagonal): phonekit-domain holds pure logic + ports,
+# phonekit-infra holds adapters, phonekit is the composition root binary,
+# phonekit-mac is the macOS companion binary.
+# TODO(edition): bump workspace edition 2021 -> 2024 once CI is green
+# (2024 is the workspace default elsewhere; 2021 kept for this migration
+# so the crate move is a pure restructure with no semantics change).
+[workspace]
+resolver = "2"
+members = [
+    "crates/phonekit",
+    "crates/phonekit-domain",
+    "crates/phonekit-infra",
+    "crates/phonekit-mac",
+]
+exclude = ["fuzz"]
+
+[workspace.package]
 edition = "2021"
-description = "Termux phone toolkit: tailnet status page, photo watcher, location and gallery server for Android"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/89jobrien/phonekit"
-readme = "README.md"
 authors = ["Joseph O'Brien"]
-keywords = ["termux", "android", "tailscale", "status-page", "cli"]
-categories = ["command-line-utilities"]
-exclude = ["mac"]
 
-[workspace]
-
-[dependencies]
+[workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "0.8"
@@ -24,3 +32,5 @@ sha2 = "0.10"
 rusqlite = { version = "0.32", features = ["bundled"] }
 qrcode = "0.14"
 image = "0.25"
+phonekit-domain = { version = "0.1.1", path = "crates/phonekit-domain" }
+phonekit-infra = { version = "0.1.1", path = "crates/phonekit-infra" }

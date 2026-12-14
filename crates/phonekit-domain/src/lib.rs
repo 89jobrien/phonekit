@@ -1,3 +1,26 @@
+//! phonekit domain layer: pure business logic and port traits.
+//!
+//! Dependency rule: this crate depends on no infrastructure and no
+//! external crates. Adapters (phonekit-infra) implement the ports
+//! declared here; the binary crate (phonekit) wires them together.
+//!
+//! TODO(solid/module-split): this single file (1,700+ lines) mixes at
+//! least five reasons to change. Split, behaviour-neutral, into:
+//! - watch: WatchState/run_once state machine (currently below)
+//! - battery: readings, alerts, lines, duty cycling
+//! - location: fixes, GPX/OwnTracks parsing, trip miles, geofence
+//! - config: PhonekitConfig + legacy key=value parsing
+//! - render: HTML/JSON/text rendering (see render/mod.rs stub)
+//!
+//! Ports BatteryProbe/PhotoSync move to ports/mod.rs in the same pass.
+pub mod location_record;
+pub mod ports;
+pub mod render;
+pub mod services;
+
+#[cfg(kani)]
+mod kani_proofs;
+
 use std::collections::HashMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -588,22 +611,192 @@ pub fn parse_last_gpx_point(text: &str) -> Option<LocationFix> {
         .and_then(|s| s.split("</time>").next())
         .unwrap_or("")
         .to_string();
+    let tst_epoch = parse_iso8601_epoch(&time);
     Some(LocationFix {
         lat,
         lon,
         time,
-        tst_epoch: None,
+        tst_epoch,
         speed_mps: None,
         course_deg: None,
     })
 }
 
+/// Parses a GPX `<time>` timestamp ("2026-12-12T02:46:13Z", fractional
+/// seconds and ±HH:MM offsets accepted) into epoch seconds. Returns
+/// None on malformed or out-of-range input. Hand-rolled: this crate
+/// has no date/time dependency.
+pub fn parse_iso8601_epoch(text: &str) -> Option<u64> {
+    let text = text.trim();
+    let (date, rest) = text.split_once(['T', ' '])?;
+    let mut dparts = date.split('-');
+    let year: i64 = dparts.next()?.parse().ok()?;
+    let month: u32 = dparts.next()?.parse().ok()?;
+    let day: u32 = dparts.next()?.parse().ok()?;
+    // Year clamped to a plausible GPX range: also keeps the
+    // days-from-civil arithmetic far from overflow on hostile input
+    // (parse_last_gpx_point has a never-panics property test).
+    if dparts.next().is_some()
+        || !(1970..=2100).contains(&year)
+        || !(1..=12).contains(&month)
+        || !(1..=31).contains(&day)
+    {
+        return None;
+    }
+    // Zone: trailing Z, no zone (naive = UTC), or ±HH:MM / ±HHMM
+    // offset after the clock. The date part is already split off, so
+    // the first '+'/'-' in `rest` can only start the zone.
+    let (clock, offset_secs): (&str, i64) = if let Some(stripped) = rest.strip_suffix('Z') {
+        (stripped, 0)
+    } else if let Some(z) = rest.find(['+', '-']) {
+        let (head, zone) = rest.split_at(z);
+        let sign: i64 = if zone.starts_with('-') { -1 } else { 1 };
+        let digits: String = zone[1..].chars().filter(|c| *c != ':').collect();
+        if digits.len() != 4 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let hours: i64 = digits[..2].parse().ok()?;
+        let mins: i64 = digits[2..].parse().ok()?;
+        if hours > 23 || mins > 59 {
+            return None;
+        }
+        (head, sign * (hours * 3600 + mins * 60))
+    } else {
+        (rest, 0)
+    };
+    let clock = clock.split('.').next()?;
+    let mut tparts = clock.split(':');
+    let hour: i64 = tparts.next()?.parse().ok()?;
+    let min: i64 = tparts.next()?.parse().ok()?;
+    let sec: i64 = tparts.next().unwrap_or("0").parse().ok()?;
+    if tparts.next().is_some()
+        || !(0..24).contains(&hour)
+        || !(0..60).contains(&min)
+        || !(0..=60).contains(&sec)
+    {
+        return None;
+    }
+    // Days from civil (Howard Hinnant's algorithm), epoch 1970-01-01.
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = ((month + 9) % 12) as i64;
+    let doy = (153 * mp + 2) / 5 + day as i64 - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    let epoch = days * 86_400 + hour * 3600 + min * 60 + sec - offset_secs;
+    u64::try_from(epoch).ok()
+}
+
+/// Parses `termux-location` JSON output into a fix. Field names per
+/// the Termux:API contract (`latitude`, `longitude`, `speed` m/s,
+/// `bearing`, `time`); short aliases (`lat`/`lon`/`lng`) accepted.
+/// `time` may be epoch seconds, epoch milliseconds, a numeric
+/// string, or ISO-8601. Hand-parsed (no serde in this crate) and
+/// total: arbitrary input yields None, never a panic. This is the
+/// fallback source that keeps coords fresh when OwnTracks' app
+/// replays a cached fix: the watch loop polls it directly instead
+/// of depending on a second app's background service.
+pub fn parse_termux_location(text: &str) -> Option<LocationFix> {
+    fn json_num(text: &str, key: &str) -> Option<f64> {
+        let pat = format!("\"{key}\"");
+        let i = text.find(&pat)? + pat.len();
+        let rest = text[i..].trim_start().strip_prefix(':')?.trim_start();
+        let end = rest
+            .find(|c: char| {
+                !(c.is_ascii_digit() || c == '-' || c == '.' || c == 'e' || c == 'E' || c == '+')
+            })
+            .unwrap_or(rest.len());
+        rest[..end].parse().ok()
+    }
+    fn epoch_from(v: f64) -> Option<u64> {
+        if v < 0.0 {
+            None
+        } else if v > 1.0e11 {
+            Some((v / 1000.0) as u64)
+        } else {
+            Some(v as u64)
+        }
+    }
+    fn json_epoch(text: &str) -> Option<u64> {
+        if let Some(v) = json_num(text, "time") {
+            return epoch_from(v);
+        }
+        let pat = "\"time\"";
+        let i = text.find(pat)? + pat.len();
+        let rest = text[i..].trim_start().strip_prefix(':')?.trim_start();
+        let quoted = rest.strip_prefix('"')?;
+        let content = quoted.split('"').next()?;
+        content
+            .trim()
+            .parse::<u64>()
+            .ok()
+            .and_then(|v| epoch_from(v as f64))
+            .or_else(|| parse_iso8601_epoch(content.trim()))
+    }
+    let lat = json_num(text, "latitude").or_else(|| json_num(text, "lat"))?;
+    let lon = json_num(text, "longitude")
+        .or_else(|| json_num(text, "lon"))
+        .or_else(|| json_num(text, "lng"))?;
+    if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+        return None;
+    }
+    let tst_epoch = json_epoch(text);
+    Some(LocationFix {
+        lat,
+        lon,
+        time: tst_epoch.map(|t| t.to_string()).unwrap_or_default(),
+        tst_epoch,
+        speed_mps: json_num(text, "speed"),
+        course_deg: json_num(text, "bearing").or_else(|| json_num(text, "course")),
+    })
+}
+
+/// Newest fix of two sources (live OwnTracks post vs GPX tail), by
+/// epoch timestamp. A timestamped fix always beats an untimestamped
+/// one; on a tie the first argument (the live source) wins. Replaces
+/// "OwnTracks file wins unconditionally", which let a replayed stale
+/// OwnTracks fix shadow fresher GPX data forever.
+pub fn newest_fix(live: Option<LocationFix>, gpx: Option<LocationFix>) -> Option<LocationFix> {
+    match (live, gpx) {
+        (Some(l), Some(g)) => match (l.tst_epoch, g.tst_epoch) {
+            (Some(lt), Some(gt)) if gt > lt => Some(g),
+            (None, Some(_)) => Some(g),
+            _ => Some(l),
+        },
+        (l, None) => l,
+        (None, g) => g,
+    }
+}
+
+/// True when an incoming fix is a replay of (or older than) the fix
+/// already stored: its timestamp is not newer than the stored one.
+/// OwnTracks re-publishes its retained last-known location verbatim
+/// (same tst, same batt) whenever Android serves it from cache, so
+/// accepting those POSTs would rewind the displayed location and
+/// re-append history. Untimestamped fixes are never stale — there is
+/// nothing to compare.
+pub fn is_stale_fix(existing_tst: Option<u64>, incoming_tst: Option<u64>) -> bool {
+    match (existing_tst, incoming_tst) {
+        (Some(existing), Some(incoming)) => incoming <= existing,
+        _ => false,
+    }
+}
+
 pub fn render_location_json(fix: &LocationFix) -> String {
+    // Epoch string when known (OwnTracks tst, or GPX time parsed to an
+    // epoch), raw time string otherwise. Consumers (SwiftBar age,
+    // history replay) parse `time` as u64, so GPX fixes must render
+    // numeric too or they look permanently stale/undated downstream.
+    let time = fix
+        .tst_epoch
+        .map(|t| t.to_string())
+        .unwrap_or_else(|| fix.time.clone());
     format!(
         "{{\"lat\":{},\"lon\":{},\"time\":\"{}\"}}",
         fix.lat,
         fix.lon,
-        escape_json(&fix.time)
+        escape_json(&time)
     )
 }
 
@@ -1177,6 +1370,15 @@ pub fn render_status_html(report: &StatusReport) -> String {
     )
 }
 
+// TODO(testing/unit-restructure): these 25 tests bundle unrelated
+// behaviours into multi-assert scenarios (e.g. config_and_form_parsing
+// packs config + url_decode + parse_form + settings HTML into one
+// test), so a failure does not localise, and names do not follow
+// <thing>_<scenario>_<expected>. Split one behaviour per test as
+// touched; do not delete coverage in the process.
+// Also replace bare unwrap() with expect("why this cannot fail"):
+// battery_line_uses_probe, run_once_syncs_only_after_quiet_period,
+// gpx_last_point_parsing (all in this module).
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1359,6 +1561,120 @@ mod tests {
         assert_eq!(fix.time, "2026-12-12T00:00:00Z");
         assert!(render_location_json(&fix).contains("\"lat\":51.5074"));
         assert!(parse_last_gpx_point("<gpx></gpx>").is_none());
+        // GPX time now yields an epoch, so age/newest-source logic can
+        // compare GPX fixes against OwnTracks tst values (both are
+        // 2026-12-12T00:00:00Z here).
+        assert_eq!(fix.tst_epoch, Some(1_797_033_600));
+    }
+
+    #[test]
+    fn iso8601_epoch_z_offset_fractional_and_invalid() {
+        assert_eq!(parse_iso8601_epoch("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(
+            parse_iso8601_epoch("2026-12-12T00:00:00Z"),
+            Some(1_797_033_600)
+        );
+        // The frozen OwnTracks tst from the 2026-12-12 stale-GPS incident.
+        assert_eq!(
+            parse_iso8601_epoch("2026-12-12T07:46:13Z"),
+            Some(1_797_061_573)
+        );
+        assert_eq!(
+            parse_iso8601_epoch("2026-12-12T02:46:13-05:00"),
+            Some(1_797_061_573)
+        );
+        assert_eq!(
+            parse_iso8601_epoch("2026-12-12T07:46:13.123Z"),
+            Some(1_797_061_573)
+        );
+        assert_eq!(parse_iso8601_epoch("2026-13-12T00:00:00Z"), None);
+        assert_eq!(parse_iso8601_epoch("2026-12-12T25:00:00Z"), None);
+        assert_eq!(parse_iso8601_epoch("not-a-date"), None);
+        assert_eq!(parse_iso8601_epoch(""), None);
+    }
+
+    #[test]
+    fn termux_location_parsing_variants_and_garbage() {
+        // Canonical Termux:API shape, epoch-millis time.
+        let fix = parse_termux_location(
+            "{\"latitude\":34.4995,\"longitude\":-79.3095,\"altitude\":100.0,\
+             \"accuracy\":65.0,\"bearing\":90.0,\"speed\":12.5,\"provider\":\"network\",\
+             \"time\":1797061573000}",
+        )
+        .expect("canonical payload");
+        assert_eq!(fix.lat, 34.4995);
+        assert_eq!(fix.lon, -79.3095);
+        assert_eq!(fix.tst_epoch, Some(1_797_061_573));
+        assert_eq!(fix.speed_mps, Some(12.5));
+        assert_eq!(fix.course_deg, Some(90.0));
+        // Short aliases + epoch-seconds time.
+        let fix = parse_termux_location("{\"lat\":1.5,\"lon\":2.5,\"time\":1797061573}")
+            .expect("alias payload");
+        assert_eq!((fix.lat, fix.lon), (1.5, 2.5));
+        assert_eq!(fix.tst_epoch, Some(1_797_061_573));
+        // ISO string time.
+        let fix = parse_termux_location(
+            "{\"latitude\":1.5,\"longitude\":2.5,\"time\":\"2026-12-12T07:46:13Z\"}",
+        )
+        .expect("iso payload");
+        assert_eq!(fix.tst_epoch, Some(1_797_061_573));
+        // Garbage, empty, out-of-range, and the Termux:API-missing notice.
+        assert_eq!(parse_termux_location(""), None);
+        assert_eq!(parse_termux_location("not json at all"), None);
+        assert_eq!(
+            parse_termux_location("{\"latitude\":999.0,\"longitude\":2.5}"),
+            None
+        );
+        assert_eq!(
+            parse_termux_location("Termux:API is not yet available on Google Play"),
+            None
+        );
+    }
+
+    #[test]
+    fn newest_fix_prefers_newer_epoch_and_live_on_tie() {
+        let fix = |lat: f64, tst: Option<u64>| LocationFix {
+            lat,
+            lon: 0.0,
+            time: String::new(),
+            tst_epoch: tst,
+            speed_mps: None,
+            course_deg: None,
+        };
+        // Fresher GPX beats stale replayed OwnTracks fix.
+        let picked = newest_fix(Some(fix(1.0, Some(100))), Some(fix(2.0, Some(200))));
+        assert_eq!(picked.map(|f| f.lat), Some(2.0));
+        // Newer OwnTracks beats older GPX.
+        let picked = newest_fix(Some(fix(1.0, Some(300))), Some(fix(2.0, Some(200))));
+        assert_eq!(picked.map(|f| f.lat), Some(1.0));
+        // Tie: live source wins.
+        let picked = newest_fix(Some(fix(1.0, Some(200))), Some(fix(2.0, Some(200))));
+        assert_eq!(picked.map(|f| f.lat), Some(1.0));
+        // Timestamped beats untimestamped, whichever side it is on.
+        let picked = newest_fix(Some(fix(1.0, None)), Some(fix(2.0, Some(1))));
+        assert_eq!(picked.map(|f| f.lat), Some(2.0));
+        assert_eq!(newest_fix(None, None), None);
+        assert_eq!(
+            newest_fix(Some(fix(1.0, Some(1))), None).map(|f| f.lat),
+            Some(1.0)
+        );
+        assert_eq!(
+            newest_fix(None, Some(fix(2.0, Some(1)))).map(|f| f.lat),
+            Some(2.0)
+        );
+    }
+
+    #[test]
+    fn stale_fix_replay_and_older_are_stale_newer_is_not() {
+        // Identical replay (the stale-GPS incident: same tst republished
+        // every 2 minutes) and out-of-order older fixes are stale.
+        assert!(is_stale_fix(Some(1_797_061_573), Some(1_797_061_573)));
+        assert!(is_stale_fix(Some(1_797_061_573), Some(1_797_000_000)));
+        assert!(!is_stale_fix(Some(1_797_061_573), Some(1_797_061_574)));
+        // Nothing to compare -> never stale.
+        assert!(!is_stale_fix(None, Some(1)));
+        assert!(!is_stale_fix(Some(1), None));
+        assert!(!is_stale_fix(None, None));
     }
 
     #[test]

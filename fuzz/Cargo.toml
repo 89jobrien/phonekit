@@ -1,0 +1,41 @@
+[package]
+name = "phonekit-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+authors = ["Joseph O'Brien"]
+description = "Fuzz targets for phonekit parsers of external input (excluded from the workspace; nightly only)"
+
+# Excluded from the workspace in the root Cargo.toml; build with:
+#   cargo +nightly fuzz run <target> -- -max_total_time=60
+# Corpus seeds in corpus/<target>/ are permanent — never delete a
+# crashing input, minimise it into a regression instead.
+
+[dependencies]
+libfuzzer-sys = "0.4"
+phonekit-domain = { path = "../crates/phonekit-domain" }
+
+[[bin]]
+name = "fuzz_gpx_parse"
+path = "fuzz_targets/fuzz_gpx_parse.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_config_parse"
+path = "fuzz_targets/fuzz_config_parse.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_form_parse"
+path = "fuzz_targets/fuzz_form_parse.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_uptime_parse"
+path = "fuzz_targets/fuzz_uptime_parse.rs"
+test = false
+doc = false

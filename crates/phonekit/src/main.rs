@@ -1,15 +1,26 @@
-mod domain;
-mod infra;
-
+// Composition root: this file wires domain services to infra adapters and
+// dispatches CLI commands. It must not grow business rules.
+// TODO(solid/composition-root): move the use-case logic below into
+// phonekit-domain services and leave only wiring + dispatch here:
+// - run_watch: hourly battery/netinfo logging, alert emission,
+//   post-sync EXIF indexing orchestration (main.rs run_watch body)
+// - run_dedupe: DCIM-only quarantine policy (filter to dcim prefix,
+//   keeper-per-hash) -> domain DedupeService
+// - run_rename_photos: taken-names construction + collision planning
+//   -> domain PhotoRenamer
+// - run_index_photos / index_changed_files: -> domain service over
+//   DirectoryScanner + ExifExtractor ports (see phonekit-domain ports/)
 use domain::{
     battery_alert, battery_line, dedupe_groups, format_battery_line, format_dedupe_report,
     format_index_line, format_netinfo_line, format_storage_report, is_image_path,
     quarantine_candidates, rename_target, render_status_text, run_once, BatteryProbe, WatchState,
 };
+use phonekit_domain as domain;
+use phonekit_infra as infra;
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
-const USAGE: &str = "usage: phonekit <battery|log-battery|watch|serve|clip|dedupe|rename-photos|index-photos|netinfo|storage-report|qr|gitbackup|logship|bwtest|status|clean|location>";
+const USAGE: &str = "usage: phonekit <battery|log-battery|watch|serve|clip|dedupe|rename-photos|index-photos|netinfo|storage-report|qr|gitbackup|logship|bwtest|status|clean|location|gps-poll>";
 
 fn battery_log_path() -> PathBuf {
     infra::home().join("battery.log")
@@ -56,6 +67,11 @@ fn run_watch() -> Result<(), domain::PhonekitError> {
     state.prime(infra::scan(&dcim));
     println!("watching {} (quiet {:?})", dcim.display(), quiet_period());
     let mut last_battery_log = Instant::now();
+    // First GPS poll fires on the first loop pass (backdated 15 min),
+    // not after a full interval of stale coords.
+    let mut last_gps_poll = Instant::now()
+        .checked_sub(Duration::from_secs(900))
+        .unwrap_or_else(Instant::now);
     let mut prev_battery: Option<domain::BatteryReading> = None;
     loop {
         std::thread::sleep(Duration::from_secs(domain::duty_poll_secs(
@@ -106,6 +122,34 @@ fn run_watch() -> Result<(), domain::PhonekitError> {
                 let _ = infra::append_line(&infra::home().join("netinfo.log"), &netline);
             }
             last_battery_log = Instant::now();
+        }
+        // Fallback location poll via Termux:API, independent of the
+        // OwnTracks app (whose background service can replay a cached
+        // fix indefinitely — 2026-12-12). Silent on failure: a missing
+        // Termux:API app would otherwise spam the service log every
+        // cycle; doctor's stale-location check surfaces it instead.
+        // Skipped at critical battery like the hourly logs.
+        if last_gps_poll.elapsed() >= Duration::from_secs(900) {
+            let low_battery = prev_battery
+                .as_ref()
+                .map(domain::duty_skip_logs)
+                .unwrap_or(false);
+            if !low_battery {
+                if let Ok(fix) = infra::poll_termux_location("network") {
+                    println!("gps poll ok: {}", domain::render_location_json(&fix));
+                    // Same persistent-store path as OwnTracks posts.
+                    let _ = infra::location_store::record_location(
+                        &fix,
+                        domain::location_record::LocationSource::Termux,
+                    );
+                }
+            }
+            // Drain the location outbox alongside the poll (queued rows
+            // from posts that happened while the Mac was unreachable).
+            if let Ok(store) = infra::location_store::phone_location_store() {
+                let _ = infra::location_store::sync_location_outbox(&store);
+            }
+            last_gps_poll = Instant::now();
         }
     }
 }
@@ -335,10 +379,24 @@ fn run() -> Result<(), domain::PhonekitError> {
         "location" => {
             match infra::latest_location() {
                 Some(fix) => println!("{}", domain::render_location_json(&fix)),
-                None => {
-                    println!("no GPS Logger data found (~/storage/shared/GPSLogger/*.gpx)")
-                }
+                None => println!(
+                    "no location yet (OwnTracks post, GPS Logger GPX, or termux-location poll)"
+                ),
             }
+            Ok(())
+        }
+        "gps-poll" => {
+            // Manual/test poll: `phonekit gps-poll [network|gps|passive]`.
+            // Errors propagate (unlike the silent watch-loop poll) so
+            // `phonekit-mac doctor` follow-up checks can see why.
+            let provider = args.get(2).map(|s| s.as_str()).unwrap_or("network");
+            let fix = infra::poll_termux_location(provider)?;
+            println!("{}", domain::render_location_json(&fix));
+            let pushed = infra::location_store::record_location(
+                &fix,
+                domain::location_record::LocationSource::Termux,
+            );
+            println!("stored in outbox, pushed {pushed} row(s) to mac");
             Ok(())
         }
         "netinfo" => {

@@ -1,0 +1,23 @@
+[package]
+name = "phonekit-domain"
+version = "0.1.1"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "phonekit domain layer: pure business logic and port traits (no infrastructure dependencies)"
+readme = "README.md"
+keywords = ["termux", "android", "tailscale"]
+categories = ["command-line-utilities"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
+[dependencies]
+# Intentionally empty: the domain layer depends on no external crates.
+# Values that used to leak in here (config file formats, rendering) are
+# tracked as extraction TODOs in src/render/mod.rs and src/ports/mod.rs.
+
+[dev-dependencies]
+# TODO(testing/property): add `proptest = "1"` here and turn
+# tests/property.rs from ignored placeholders into real invariant tests.

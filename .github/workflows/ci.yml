@@ -1,0 +1,74 @@
+name: CI
+
+# Branch flow: develop -> staging -> (checks pass) -> auto-merge to
+# main. Checks run on every push to a flow branch and on PRs; the
+# promote job below only exists on staging pushes.
+on:
+  push:
+    branches: [main, develop, staging]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --all --check
+
+  clippy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets
+      # TODO(ci): add cargo-deny job once deny.toml exists (30-60%
+      # adoption convention — opt-in per repo, not yet adopted here).
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@nextest
+      - run: cargo nextest run --workspace
+      # TODO(ci): insta snapshot review belongs here if/when insta
+      # tests land (see phonekit-domain render/mod.rs stub).
+      # TODO(ci): fuzz job (nightly, short budget) once cargo install
+      # cargo-fuzz is wired: cargo +nightly fuzz run <target>
+      # -- -max_total_time=30 for each target in fuzz/fuzz_targets/.
+
+  # Promote staging -> main only when every check above is green.
+  # Fast-forward only: if main has diverged, fail loudly instead of
+  # inventing a merge. main never receives direct commits.
+  promote:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    needs: [fmt, clippy, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge staging into main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout main
+          git merge --ff-only origin/staging
+          git push origin main

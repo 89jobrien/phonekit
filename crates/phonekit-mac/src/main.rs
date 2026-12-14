@@ -1,0 +1,1351 @@
+use sha2::{Digest, Sha256};
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::net::{TcpListener, TcpStream, ToSocketAddrs};
+use std::path::PathBuf;
+use std::process::Command;
+use std::time::{Duration, SystemTime};
+
+/// Location is stale when the newest fix is older than this. OwnTracks
+/// normally republishes within minutes (and on every move); on
+/// 2026-12-12 it replayed a cached 02:46 fix all day while the phone
+/// drove elsewhere, and nothing flagged it. 1h is generous for a
+/// moving phone and still catches a frozen fix the same day.
+const MAX_LOCATION_AGE_SECS: u64 = 3600;
+
+fn home() -> PathBuf {
+    PathBuf::from(std::env::var("HOME").unwrap_or_default())
+}
+
+fn run_output(cmd: &str, args: &[&str]) -> String {
+    Command::new(cmd)
+        .args(args)
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+        .unwrap_or_default()
+}
+
+fn extract_between(text: &str, start: &str, end: &str) -> Option<String> {
+    let i = text.find(start)? + start.len();
+    let j = text[i..].find(end)? + i;
+    Some(text[i..j].to_string())
+}
+
+fn sha256_hex(s: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(s.as_bytes());
+    format!("{:x}", hasher.finalize())
+}
+
+fn check(name: &str, ok: bool, detail: &str) -> bool {
+    println!("{} {name} ({detail})", if ok { "UP  " } else { "DOWN" });
+    ok
+}
+
+fn tailscale_socket() -> PathBuf {
+    home().join(".tailscale/tailscaled.sock")
+}
+
+fn phone_ip() -> String {
+    let v = conf_value("phone_ip");
+    if v.is_empty() {
+        "100.72.96.9".to_string()
+    } else {
+        v
+    }
+}
+
+/// Whether the phone peer is online on the tailnet, via the local
+/// tailscaled socket (`tailscale status --json`). Separates "phone
+/// off the tailnet" from "phone online but Termux services down" —
+/// with only the SSH tunnel to judge by, the two looked identical
+/// (ambiguous SOCKS errors) for hours on 2026-12-12/13.
+fn phone_peer_online() -> Option<bool> {
+    let socket = tailscale_socket();
+    let out = run_output(
+        "tailscale",
+        &[
+            "--socket",
+            &socket.display().to_string(),
+            "status",
+            "--json",
+        ],
+    );
+    let v: serde_json::Value = serde_json::from_str(&out).ok()?;
+    let ip = phone_ip();
+    v["Peer"].as_object()?.values().find(|p| {
+        p["TailscaleIPs"]
+            .as_array()
+            .is_some_and(|a| a.iter().any(|x| x.as_str() == Some(ip.as_str())))
+    })?["Online"]
+        .as_bool()
+}
+
+fn doctor() -> bool {
+    let mut all = true;
+    let ts = !run_output("pgrep", &["-f", "tailscaled --tun=userspace"])
+        .trim()
+        .is_empty();
+    all &= check("tailscaled userspace daemon", ts, "pgrep");
+    match phone_peer_online() {
+        Some(true) => all &= check("phone tailnet peer", true, "online"),
+        Some(false) => all &= check("phone tailnet peer", false, "offline"),
+        None => {
+            all &= check(
+                "phone tailnet peer",
+                false,
+                "unknown (tailscale status failed)",
+            )
+        }
+    }
+    let sup = !run_output("pgrep", &["-f", "tailscale/tunnel.sh"])
+        .trim()
+        .is_empty()
+        || !run_output("pgrep", &["-f", "phonekit-mac tunnel"])
+            .trim()
+            .is_empty();
+    all &= check("tunnel supervisor", sup, "phonekit-mac tunnel");
+    let listener = "127.0.0.1:8399"
+        .to_socket_addrs()
+        .ok()
+        .and_then(|mut a| a.next())
+        .map(|addr| TcpStream::connect_timeout(&addr, Duration::from_secs(2)).is_ok())
+        .unwrap_or(false);
+    all &= check("tunnel listener :8399", listener, "localhost:8399");
+    let ingest_up = "127.0.0.1:8401"
+        .to_socket_addrs()
+        .ok()
+        .and_then(|mut a| a.next())
+        .map(|addr| TcpStream::connect_timeout(&addr, Duration::from_secs(2)).is_ok())
+        .unwrap_or(false);
+    all &= check(
+        "mac ingest :8401 (Tier-2 receiver)",
+        ingest_up,
+        "localhost:8401",
+    );
+    let health = run_output("curl", &["-s", "-m", "5", "http://127.0.0.1:8399/healthz"]);
+    all &= check("page via tunnel", health.trim() == "ok", "GET /healthz");
+    let status_raw = run_output(
+        "curl",
+        &["-s", "-m", "5", "http://127.0.0.1:8399/status.json"],
+    );
+    let status_val: Option<serde_json::Value> = serde_json::from_str(&status_raw).ok();
+    let device = status_val
+        .as_ref()
+        .and_then(|v| v["device_name"].as_str().map(|s| s.to_string()));
+    all &= check(
+        "phone status.json",
+        device.is_some(),
+        device.as_deref().unwrap_or("no response"),
+    );
+    let loc_age = status_val
+        .as_ref()
+        .and_then(|v| v["location_age_secs"].as_u64());
+    let loc_fresh = matches!(loc_age, Some(a) if a <= MAX_LOCATION_AGE_SECS);
+    let loc_detail = match loc_age {
+        Some(age) if age <= MAX_LOCATION_AGE_SECS => format!("{age}s ago"),
+        Some(age) => {
+            let coords = status_val
+                .as_ref()
+                .and_then(|v| {
+                    let loc = &v["location"];
+                    Some(format!("{},{}", loc["lat"].as_f64()?, loc["lon"].as_f64()?))
+                })
+                .unwrap_or_else(|| "?".to_string());
+            format!("STALE {age}s ago ({coords})")
+        }
+        None => "no location".to_string(),
+    };
+    all &= check("location fresh", loc_fresh, &loc_detail);
+    let plugin = home().join(".swiftbar/plugins/phonekit.30s.sh");
+    all &= check("swiftbar plugin", plugin.exists(), "installed");
+    let cron = run_output("crontab", &["-l"]);
+    let cron_ok = cron.contains("pregen-thumbs.sh") || cron.contains("phonekit-mac pregen");
+    all &= check("pregen cron", cron_ok, "crontab");
+    let syncthing_ok = (|| -> Option<bool> {
+        let cfgtext =
+            std::fs::read_to_string(home().join(".tailscale/syncthing/config.xml")).ok()?;
+        let key = extract_between(&cfgtext, "<apikey>", "</apikey>")?;
+        let out = run_output(
+            "curl",
+            &[
+                "-s",
+                "-m",
+                "5",
+                "-H",
+                &format!("X-API-Key: {key}"),
+                "http://127.0.0.1:8384/rest/system/ping",
+            ],
+        );
+        Some(out.contains("\"pong\""))
+    })()
+    .unwrap_or(false);
+    all &= check("syncthing (Mac)", syncthing_ok, "REST ping");
+    println!(
+        "{}",
+        if all {
+            "ALL UP"
+        } else {
+            "SOME DOWN (see above)"
+        }
+    );
+    all
+}
+
+fn pregen() -> bool {
+    let mirror = home().join(".tailscale/data/phone-photos");
+    let cache = home().join(".tailscale/cache/thumb-cache");
+    if std::fs::create_dir_all(&cache).is_err() {
+        eprintln!("cannot create thumb cache dir");
+        return false;
+    }
+    let mut generated = 0;
+    let mut skipped = 0;
+    let mut stack = vec![mirror.clone()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let is_img = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| {
+                    matches!(
+                        e.to_ascii_lowercase().as_str(),
+                        "jpg" | "jpeg" | "png" | "heic"
+                    )
+                })
+                .unwrap_or(false);
+            if !is_img {
+                continue;
+            }
+            let Ok(rel) = path.strip_prefix(&mirror) else {
+                continue;
+            };
+            let out = cache.join(format!("{}.jpg", sha256_hex(&rel.display().to_string())));
+            if out.exists() {
+                skipped += 1;
+                continue;
+            }
+            let ok = Command::new("sips")
+                .args([
+                    "-Z",
+                    "480",
+                    "-s",
+                    "format",
+                    "jpeg",
+                    &path.to_string_lossy(),
+                    "--out",
+                    &out.to_string_lossy(),
+                ])
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+            if ok {
+                generated += 1;
+            }
+        }
+    }
+    let ssh_config = home().join(".tailscale/config/ssh-phone-config");
+    let _ = Command::new("ssh")
+        .args([
+            "-F",
+            &ssh_config.to_string_lossy(),
+            "phone",
+            "mkdir -p ~/thumb-cache",
+        ])
+        .status();
+    let cache_arg = format!("{}/", cache.display());
+    let ok = Command::new("rsync")
+        .args([
+            "-a",
+            "-e",
+            &format!("ssh -F {}", ssh_config.display()),
+            &cache_arg,
+            "phone:thumb-cache/",
+        ])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    println!("pregen: generated {generated}, skipped {skipped}, rsync_ok={ok}");
+    ok
+}
+
+fn status() -> bool {
+    let raw = run_output(
+        "curl",
+        &["-s", "-m", "10", "http://127.0.0.1:8399/status.json"],
+    );
+    match serde_json::from_str::<serde_json::Value>(&raw) {
+        Ok(v) => {
+            println!("{}", serde_json::to_string_pretty(&v).unwrap_or(raw));
+            true
+        }
+        Err(_) => {
+            eprintln!("status.json unreachable or invalid");
+            false
+        }
+    }
+}
+
+fn tunnel() -> ! {
+    let ssh_config = home().join(".tailscale/config/ssh-phone-config");
+    loop {
+        let phone_ip = conf_value("phone_ip");
+        let phone_port = conf_value("phone_port");
+        let spec = format!(
+            "8399:{}:{}",
+            if phone_ip.is_empty() {
+                "100.72.96.9"
+            } else {
+                &phone_ip
+            },
+            if phone_port.is_empty() {
+                "8399"
+            } else {
+                &phone_port
+            }
+        );
+        // Ride the tailnet via `tailscale nc` instead of the SOCKS
+        // ProxyCommand in ssh-phone-config: on this Mac tailscaled
+        // runs userspace-networking, and `tailscale nc` failures say
+        // exactly what is wrong (refused vs timeout vs peer offline)
+        // where SOCKS `nc` only ever said "SOCKS error 1".
+        let proxy = format!(
+            "ProxyCommand=tailscale --socket={} nc %h %p",
+            tailscale_socket().display()
+        );
+        let _ = Command::new("ssh")
+            .args([
+                "-F",
+                &ssh_config.to_string_lossy(),
+                "-N",
+                "-L",
+                &spec,
+                "-o",
+                &proxy,
+                "-o",
+                "ServerAliveInterval=30",
+                "-o",
+                "ServerAliveCountMax=3",
+                "-o",
+                "ExitOnForwardFailure=yes",
+                "phone",
+            ])
+            .status();
+        std::thread::sleep(Duration::from_secs(3));
+    }
+}
+
+fn deploy() -> bool {
+    let dir = home().join("dev/phonekit");
+    let ssh_config = home().join(".tailscale/config/ssh-phone-config");
+    let ssh_arg = format!("ssh -F {}", ssh_config.display());
+    let rsync_ok = Command::new("rsync")
+        .args([
+            "-av",
+            "--delete",
+            "--exclude",
+            "target",
+            "-e",
+            &ssh_arg,
+            &format!("{}/", dir.display()),
+            "phone:phonekit/",
+        ])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if !rsync_ok {
+        eprintln!("rsync failed");
+        return false;
+    }
+    let remote = "cd ~/phonekit && cargo build -p phonekit 2>&1 | tail -1 && cp target/debug/phonekit ~/phonekit.new && mv -f ~/phonekit.new /data/data/com.termux/files/usr/bin/phonekit && export SVDIR=/data/data/com.termux/files/usr/var/service && sv restart phonekit-watch phonekit-serve";
+    let ok = Command::new("ssh")
+        .args(["-F", &ssh_config.to_string_lossy(), "phone", remote])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    println!("deployed (ok={ok})");
+    ok
+}
+
+fn gates() -> bool {
+    let mut all = true;
+    // Workspace gate: the root manifest is a virtual workspace, so
+    // one run per step covers phonekit + domain + infra + mac.
+    let steps: [(&str, &[&str]); 3] = [
+        ("fmt", &["fmt", "--all"]),
+        ("test", &["test", "--workspace"]),
+        (
+            "clippy",
+            &[
+                "clippy",
+                "--workspace",
+                "--all-targets",
+                "--",
+                "-D",
+                "warnings",
+            ],
+        ),
+    ];
+    for dir in [home().join("dev/phonekit")] {
+        for (label, args) in steps {
+            let ok = Command::new("cargo")
+                .current_dir(&dir)
+                .args(args)
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+            println!(
+                "{} {}: {label}",
+                if ok { "UP  " } else { "DOWN" },
+                dir.display()
+            );
+            all &= ok;
+        }
+    }
+    all
+}
+
+fn smoke() -> bool {
+    let mut ok = doctor();
+    let raw = run_output(
+        "curl",
+        &["-s", "-m", "15", "http://127.0.0.1:8399/status.json"],
+    );
+    match serde_json::from_str::<serde_json::Value>(&raw) {
+        Ok(v) => println!(
+            "status: {} battery={} driven_today={}",
+            v["device_name"].as_str().unwrap_or("?"),
+            v["battery"]["percentage"]
+                .as_u64()
+                .map(|n| n.to_string())
+                .unwrap_or_else(|| "?".to_string()),
+            v["today_miles"]
+                .as_f64()
+                .map(|n| format!("{n:.1}"))
+                .unwrap_or_else(|| "?".to_string())
+        ),
+        Err(_) => {
+            eprintln!("status.json parse failed");
+            ok = false;
+        }
+    }
+    let map = run_output("curl", &["-s", "-m", "10", "http://127.0.0.1:8399/map"]);
+    ok &= check(
+        "interactive map page",
+        map.contains("Recenter on phone"),
+        "/map",
+    );
+    println!(
+        "{}",
+        if ok {
+            "SMOKE OK"
+        } else {
+            "SMOKE FAILURES (see above)"
+        }
+    );
+    ok
+}
+
+fn conf_value(key: &str) -> String {
+    let text = std::fs::read_to_string(home().join(".swiftbar/phonekit.conf")).unwrap_or_default();
+    for line in text.lines() {
+        if let Some((k, v)) = line.split_once('=') {
+            if k.trim() == key {
+                return v.trim().to_string();
+            }
+        }
+    }
+    String::new()
+}
+
+fn map_provider() -> String {
+    conf_value("map_provider")
+}
+
+fn swiftbar() -> bool {
+    let bin = home().join(".local/bin/phonekit-mac");
+    let bin_s = bin.display().to_string();
+    let health = run_output("curl", &["-s", "-m", "3", "http://127.0.0.1:8399/healthz"]);
+    if health.trim() != "ok" {
+        println!("🔴 phone");
+        println!("---");
+        println!("Phone page: DOWN");
+        println!("Details (doctor) | bash={bin_s} param1=doctor terminal=true");
+        println!(
+            "Tunnel log (tail) | bash=/usr/bin/tail params=-20\\ {} terminal=true",
+            home().join(".tailscale/logs/tunnel.log").display()
+        );
+        return false;
+    }
+    let batt_raw = run_output(
+        "curl",
+        &["-s", "-m", "3", "http://127.0.0.1:8399/hook/battery"],
+    );
+    let batt: serde_json::Value =
+        serde_json::from_str(&batt_raw).unwrap_or(serde_json::Value::Null);
+    let pct = batt["percentage"]
+        .as_u64()
+        .map(|n| n.to_string())
+        .unwrap_or_else(|| "?".to_string());
+    let status = batt["status"].as_str().unwrap_or("?");
+    let loc_raw = run_output(
+        "curl",
+        &["-s", "-m", "3", "http://127.0.0.1:8399/location.json"],
+    );
+    let loc_val: Option<serde_json::Value> = serde_json::from_str(&loc_raw).ok();
+    let loc_age = loc_val
+        .as_ref()
+        .and_then(|v| v["time"].as_str().and_then(|s| s.parse::<u64>().ok()))
+        .map(|tst| {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::SystemTime::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            now.saturating_sub(tst)
+        });
+    let stale = !matches!(loc_age, Some(a) if a <= MAX_LOCATION_AGE_SECS);
+    println!(
+        "{} {pct}%{}",
+        if stale { "🟡" } else { "🟢" },
+        if stale { " stale GPS" } else { "" }
+    );
+    println!("---");
+    println!("Phone page: UP ({status})");
+    if let Some(loc) = &loc_val {
+        if let (Some(lat), Some(lon)) = (loc["lat"].as_f64(), loc["lon"].as_f64()) {
+            let age = loc_age.unwrap_or(0);
+            println!(
+                "Location: {}{lat}, {lon} ({age}s ago)",
+                if stale { "STALE " } else { "" }
+            );
+            let provider = map_provider();
+            if provider != "google" && provider != "none" {
+                println!("Open map at phone (Apple) | href=https://maps.apple.com/?q={lat},{lon}");
+            }
+            if provider == "google" || provider == "both" {
+                println!("Open map at phone (Google) | href=https://www.google.com/maps/search/?api=1&query={lat},{lon}");
+            }
+        }
+    }
+    println!("Open status page | href=http://localhost:8399/");
+    println!("Open gallery | href=http://localhost:8399/gallery");
+    println!("Re-check | bash={bin_s} param1=doctor terminal=false refresh=true");
+    true
+}
+
+// --- Tier-2 ingest receiver (2026-12-13): OwnTracks posts directly
+// to the Mac over the tailnet (`tailscale serve` forwards
+// tailnet-IP:8401 -> 127.0.0.1:8401), and GPS Logger GPX files arrive
+// via Syncthing into ~/.tailscale/data/gps-logger. Neither path
+// depends on Termux staying alive on the phone — when Samsung kills
+// the Termux uid, GPS coords and tracking keep flowing here, and the
+// mirror page below keeps serving last-known state. Store mirrors
+// the phone-side file formats under ~/.tailscale/phonekit-mac/ so
+// fixes are interchangeable with phonekit-infra's readers.
+const INGEST_PORT: u16 = 8401;
+
+fn ingest_dir() -> PathBuf {
+    home().join(".tailscale/phonekit-mac")
+}
+
+fn fix_from_value(v: &serde_json::Value) -> Option<phonekit_domain::LocationFix> {
+    let lat = v["lat"].as_f64()?;
+    let lon = v["lon"].as_f64()?;
+    let tst = v["tst"].as_u64().or_else(|| {
+        v["time"]
+            .as_str()
+            .and_then(|s| s.trim().parse::<u64>().ok())
+    });
+    Some(phonekit_domain::LocationFix {
+        lat,
+        lon,
+        time: tst.map(|t| t.to_string()).unwrap_or_default(),
+        tst_epoch: tst,
+        speed_mps: v["vel"].as_f64(),
+        course_deg: v["cog"].as_f64(),
+    })
+}
+
+/// Canonical Mac store: the single-writer SQLite database
+/// (`phonekit.db`) shared schema with the phone outbox.
+fn mac_store() -> Option<phonekit_infra::location_store::LocationStore> {
+    phonekit_infra::location_store::LocationStore::open(&ingest_dir().join("phonekit.db")).ok()
+}
+
+fn collect_gpx(dir: &PathBuf, depth: u32, out: &mut Vec<(SystemTime, PathBuf)>) {
+    if depth == 0 {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_gpx(&path, depth - 1, out);
+        } else if path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("gpx"))
+            .unwrap_or(false)
+        {
+            if let Ok(meta) = std::fs::metadata(&path) {
+                if let Ok(modified) = meta.modified() {
+                    out.push((modified, path));
+                }
+            }
+        }
+    }
+}
+
+/// Newest GPX fix from the Syncthing-delivered GPS Logger folder.
+fn mac_gpx_fix() -> Option<phonekit_domain::LocationFix> {
+    let root = home().join(".tailscale/data/gps-logger");
+    let mut files = Vec::new();
+    collect_gpx(&root, 3, &mut files);
+    files.sort_by_key(|(t, _)| *t);
+    let (_, file) = files.pop()?;
+    let mut f = std::fs::File::open(&file).ok()?;
+    let len = f.metadata().ok()?.len();
+    f.seek(SeekFrom::Start(len.saturating_sub(65_536))).ok()?;
+    let mut bytes = Vec::new();
+    f.read_to_end(&mut bytes).ok()?;
+    let tail = String::from_utf8_lossy(&bytes);
+    phonekit_domain::parse_last_gpx_point(&tail)
+}
+
+/// Folds the newest GPX fix into the store (idempotent by natural
+/// key) so queries see one table regardless of source.
+fn sync_gpx_into_store(store: &phonekit_infra::location_store::LocationStore) {
+    if let Some(fix) = mac_gpx_fix() {
+        if let Some(rec) = phonekit_domain::location_record::LocationRecord::from_fix(
+            &fix,
+            phonekit_domain::location_record::LocationSource::Gpx,
+            "phone",
+        ) {
+            let _ = store.insert(&rec, true);
+        }
+    }
+}
+
+fn mac_latest_location() -> Option<phonekit_domain::LocationFix> {
+    let store = mac_store()?;
+    sync_gpx_into_store(&store);
+    store.latest().ok().flatten().map(|r| r.to_fix())
+}
+
+fn mac_device_name() -> String {
+    let name = run_output("scutil", &["--get", "ComputerName"])
+        .trim()
+        .to_string();
+    if name.is_empty() {
+        "mac".to_string()
+    } else {
+        name
+    }
+}
+
+/// The Mac's own location: CoreLocation (accurate, permission-gated,
+/// Wi-Fi-assisted on a laptop) first, city-level IP geolocation as an
+/// always-available fallback. Returns the fix plus which source won.
+/// The CoreLocation helper self-terminates after a short fix timeout;
+/// this runs on the tracker thread so even a slow probe cannot block
+/// HTTP serving.
+fn mac_own_location() -> Option<(
+    phonekit_domain::LocationFix,
+    phonekit_domain::location_record::LocationSource,
+)> {
+    use phonekit_domain::location_record::LocationSource;
+    let tst = now_epoch();
+    let fix_of = |lat: f64, lon: f64, speed: Option<f64>, course: Option<f64>| {
+        phonekit_domain::LocationFix {
+            lat,
+            lon,
+            time: tst.to_string(),
+            tst_epoch: Some(tst),
+            speed_mps: speed,
+            course_deg: course,
+        }
+    };
+    // CoreLocationCLI encodes every number as a string
+    // ("latitude":"32.625869"), and uses -1 sentinels for unknown
+    // speed/course. Coordinates must NOT be filtered for sign
+    // (longitude is negative in the western hemisphere); only the
+    // optional motion fields drop their sentinel.
+    let num = |v: &serde_json::Value, k: &str| {
+        v[k].as_f64()
+            .or_else(|| v[k].as_str().and_then(|s| s.trim().parse().ok()))
+    };
+    let motion = |v: &serde_json::Value, k: &str| num(v, k).filter(|n: &f64| *n >= 0.0);
+    let core_json = run_output("CoreLocationCLI", &["--json"]);
+    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&core_json) {
+        if let (Some(lat), Some(lon)) = (num(&v, "latitude"), num(&v, "longitude")) {
+            return Some((
+                fix_of(lat, lon, motion(&v, "speed"), motion(&v, "direction")),
+                LocationSource::CoreLocation,
+            ));
+        }
+    }
+    let ip_json = run_output("curl", &["-s", "-m", "8", "https://ipinfo.io/json"]);
+    let v: serde_json::Value = serde_json::from_str(&ip_json).ok()?;
+    let (lat, lon) = v["loc"].as_str()?.split_once(',')?;
+    Some((
+        fix_of(lat.parse().ok()?, lon.parse().ok()?, None, None),
+        LocationSource::IpGeo,
+    ))
+}
+
+/// Records the Mac's location in the canonical store. Returns true
+/// when a new row was inserted.
+fn record_mac_location(store: &phonekit_infra::location_store::LocationStore) -> bool {
+    use phonekit_domain::location_record::LocationRecord;
+    let Some((fix, source)) = mac_own_location() else {
+        return false;
+    };
+    let Some(rec) = LocationRecord::from_fix(&fix, source, &mac_device_name()) else {
+        return false;
+    };
+    store.insert(&rec, true).unwrap_or(false)
+}
+
+fn locate() -> bool {
+    let Some(store) = mac_store() else {
+        eprintln!("store unavailable");
+        return false;
+    };
+    match mac_own_location() {
+        Some((fix, source)) => {
+            let inserted = record_mac_location(&store);
+            println!(
+                "{} source={} {}",
+                phonekit_domain::render_location_json(&fix),
+                source.as_str(),
+                if inserted { "stored" } else { "already stored" }
+            );
+            true
+        }
+        None => {
+            eprintln!(
+                "no location: grant Location Services to CoreLocationCLI (System Settings > Privacy & Security) or check network"
+            );
+            false
+        }
+    }
+}
+
+fn now_epoch() -> u64 {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Mirror report from Mac-known data only. Battery/disk/services are
+/// phone-local (Termux probes) and stay null here — the phone page
+/// via tunnel remains source of truth while Termux is alive; this
+/// mirror is what keeps coords/discharge history visible when it
+/// isn't.
+fn mirror_report() -> phonekit_domain::StatusReport {
+    let location = mac_latest_location();
+    let now = now_epoch();
+    let location_age_secs = location
+        .as_ref()
+        .and_then(|f| f.tst_epoch)
+        .map(|t| now.saturating_sub(t));
+    let (today_miles, total_miles) = mac_store()
+        .and_then(|store| store.all().ok())
+        .map(|records| phonekit_domain::location_record::trip_miles_records(&records, now))
+        .unwrap_or((0.0, 0.0));
+    let driving_label = location
+        .as_ref()
+        .and_then(|f| phonekit_domain::driving_label(f, location_age_secs));
+    let tunnel_status = run_output(
+        "curl",
+        &["-s", "-m", "2", "http://127.0.0.1:8399/status.json"],
+    );
+    let device_name = serde_json::from_str::<serde_json::Value>(&tunnel_status)
+        .ok()
+        .and_then(|v| v["device_name"].as_str().map(|s| s.to_string()))
+        .unwrap_or_else(|| "phone (mirror)".to_string());
+    phonekit_domain::StatusReport {
+        battery: None,
+        disk_use_pct: None,
+        uptime_secs: 0,
+        generated_at: run_output("date", &["+%Y-%m-%dT%H:%M:%S%z"])
+            .trim()
+            .to_string(),
+        services: Vec::new(),
+        syncthing: None,
+        thumb_cache_files: 0,
+        tile_packs: Vec::new(),
+        device_name,
+        location,
+        location_age_secs,
+        notes: Vec::new(),
+        battery_tail: Vec::new(),
+        today_miles,
+        total_miles,
+        driving_label,
+        audit_tail: Vec::new(),
+        battery_levels: Vec::new(),
+    }
+}
+
+fn ingest_respond(stream: &mut TcpStream, code: u16, text: &str, content_type: &str, body: &str) {
+    let response = format!(
+        "HTTP/1.1 {code} {text}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let _ = stream.write_all(response.as_bytes());
+}
+
+fn ingest_respond_bytes(
+    stream: &mut TcpStream,
+    code: u16,
+    text: &str,
+    content_type: &str,
+    body: &[u8],
+) {
+    let header = format!(
+        "HTTP/1.1 {code} {text}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    let _ = stream.write_all(header.as_bytes());
+    let _ = stream.write_all(body);
+}
+
+fn fmt_epoch_local(epoch: u64) -> String {
+    run_output("date", &["-r", &epoch.to_string(), "+%Y-%m-%d %H:%M:%S %Z"])
+        .trim()
+        .to_string()
+}
+
+fn parse_tile_path(path: &str) -> Option<(u32, u32, u32)> {
+    let mut parts = path.trim_start_matches('/').split('/');
+    if parts.next()? != "tile" {
+        return None;
+    }
+    let z: u32 = parts.next()?.parse().ok()?;
+    let x: u32 = parts.next()?.parse().ok()?;
+    let y: u32 = parts.next()?.strip_suffix(".png")?.parse().ok()?;
+    if parts.next().is_some() || !phonekit_domain::valid_tile(z, x, y) {
+        return None;
+    }
+    Some((z, x, y))
+}
+
+/// Map tile bytes for the mirror map: disk cache under the ingest
+/// dir, else fetch from OpenStreetMap (Mac egress) and cache — same
+/// source the phone uses, so browsers never leave the tailnet.
+fn tile_bytes(z: u32, x: u32, y: u32) -> Option<Vec<u8>> {
+    let cache_dir = ingest_dir().join("tile-cache");
+    std::fs::create_dir_all(&cache_dir).ok()?;
+    let cache_path = cache_dir.join(format!("{z}_{x}_{y}.png"));
+    if let Ok(bytes) = std::fs::read(&cache_path) {
+        return Some(bytes);
+    }
+    let nanos = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp_path = cache_dir.join(format!("{z}_{x}_{y}.{nanos}.tmp"));
+    let url = format!("https://tile.openstreetmap.org/{z}/{x}/{y}.png");
+    let status = Command::new("curl")
+        .args([
+            "-s",
+            "-m",
+            "15",
+            "-A",
+            "phonekit-mac/0.1 (personal tailnet mirror)",
+            "-o",
+            &tmp_path.to_string_lossy(),
+            &url,
+        ])
+        .status()
+        .ok()?;
+    if !status.success() {
+        let _ = std::fs::remove_file(&tmp_path);
+        return None;
+    }
+    std::fs::rename(&tmp_path, &cache_path).ok()?;
+    std::fs::read(&cache_path).ok()
+}
+
+fn handle_tile(stream: &mut TcpStream, path: &str) {
+    let bytes = parse_tile_path(path).and_then(|(z, x, y)| tile_bytes(z, x, y));
+    match bytes {
+        Some(b) => ingest_respond_bytes(stream, 200, "OK", "image/png", &b),
+        None => ingest_respond(stream, 404, "Not Found", "text/plain", "tile unavailable"),
+    }
+}
+
+/// Isolated location page on the mirror: newest fix across sources
+/// with a map, per-source timestamps, raw OwnTracks fields, trip
+/// miles, and recent history. Kept separate from the status mirror
+/// so coords/GPS health can be eyeballed (and bookmarked) alone.
+fn location_page_html() -> String {
+    use phonekit_domain::location_record::LocationSource;
+    let now = now_epoch();
+    let store = mac_store();
+    if let Some(s) = &store {
+        sync_gpx_into_store(s);
+    }
+    let by_source = |src: LocationSource| {
+        store
+            .as_ref()
+            .and_then(|s| s.latest_by_source(src).ok().flatten())
+    };
+    let own_rec = by_source(LocationSource::OwnTracks);
+    let gpx_rec = by_source(LocationSource::Gpx);
+    let mac_rec =
+        by_source(LocationSource::CoreLocation).or_else(|| by_source(LocationSource::IpGeo));
+    let own = own_rec.as_ref().map(|r| r.to_fix());
+    let gpx = gpx_rec.as_ref().map(|r| r.to_fix());
+    let mac_own = mac_rec.as_ref().map(|r| r.to_fix());
+    let latest = store
+        .as_ref()
+        .and_then(|s| s.latest().ok().flatten())
+        .map(|r| r.to_fix());
+    let source_row = |label: &str, fix: &Option<phonekit_domain::LocationFix>| match fix {
+        Some(f) => {
+            let when = match f.tst_epoch {
+                Some(t) => format!(
+                    "{} ({})",
+                    fmt_epoch_local(t),
+                    phonekit_domain::format_age(now.saturating_sub(t))
+                ),
+                None => phonekit_domain::escape_html(&f.time),
+            };
+            format!("<li>{label}: {}, {} — {when}</li>", f.lat, f.lon)
+        }
+        None => format!("<li>{label}: <em>none yet</em></li>"),
+    };
+    let current = match &latest {
+        Some(fix) => {
+            let age_secs = fix.tst_epoch.map(|t| now.saturating_sub(t));
+            let stale = !matches!(age_secs, Some(a) if a <= MAX_LOCATION_AGE_SECS);
+            let when = match fix.tst_epoch {
+                Some(t) => format!(
+                    "{} ({})",
+                    fmt_epoch_local(t),
+                    phonekit_domain::format_age(now.saturating_sub(t))
+                ),
+                None => phonekit_domain::escape_html(&fix.time),
+            };
+            let banner = if stale {
+                format!(
+                    "<p><strong>STALE — newest fix {}; phone may be off / between updates.</strong></p>",
+                    age_secs
+                        .map(phonekit_domain::format_age)
+                        .unwrap_or_else(|| "unknown".to_string())
+                )
+            } else {
+                String::new()
+            };
+            format!(
+                "{banner}<p>Latest: <strong>{}, {}</strong> ({when})</p>\
+                 <p><a href=\"https://maps.apple.com/?q={0:.6},{1:.6}\">Apple Maps</a> · \
+                 <a href=\"https://www.google.com/maps/search/?api=1&query={0:.6},{1:.6}\">Google Maps</a></p>{2}",
+                fix.lat,
+                fix.lon,
+                phonekit_domain::render_map_html(fix)
+            )
+        }
+        None => "<p><em>no location yet — waiting for an OwnTracks post to the Mac or a GPX sync</em></p>".to_string(),
+    };
+    let raw_fields = own_rec
+        .as_ref()
+        .and_then(|r| r.raw_json.as_ref())
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(t).ok())
+        .map(|v| {
+            let get = |k: &str| {
+                v[k].as_str().map(|s| s.to_string()).or_else(|| {
+                    v[k].as_f64().map(|n| {
+                        if n.fract() == 0.0 && n.abs() < 1e15 {
+                            format!("{}", n as i64)
+                        } else {
+                            n.to_string()
+                        }
+                    })
+                })
+            };
+            let cell = |k: &str| {
+                get(k)
+                    .map(|s| phonekit_domain::escape_html(&s))
+                    .unwrap_or_else(|| "—".to_string())
+            };
+            format!(
+                "<p>Last OwnTracks post (raw): batt {}% · acc {}m · bs {} · source {} · conn {} · m {}</p>",
+                cell("batt"),
+                cell("acc"),
+                cell("bs"),
+                cell("source"),
+                cell("conn"),
+                cell("m")
+            )
+        })
+        .unwrap_or_default();
+    let (today_miles, total_miles) = mac_store()
+        .and_then(|store| store.all().ok())
+        .map(|records| phonekit_domain::location_record::trip_miles_records(&records, now))
+        .unwrap_or((0.0, 0.0));
+    let mut rows = String::new();
+    let recent = store
+        .as_ref()
+        .and_then(|s| s.history(20).ok())
+        .unwrap_or_default();
+    for rec in recent.iter().rev() {
+        rows.push_str(&format!(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+            fmt_epoch_local(rec.ts_epoch),
+            rec.lat,
+            rec.lon,
+            rec.source.as_str()
+        ));
+    }
+    if rows.is_empty() {
+        rows = "<tr><td colspan=\"3\"><em>no history yet</em></td></tr>".to_string();
+    }
+    format!(
+        "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\">\
+         <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
+         <title>phone location (mirror)</title>\
+         <style>body{{font-family:system-ui,sans-serif;background:#111;color:#eee;max-width:720px;margin:2rem auto;padding:0 1rem}}a{{color:#8ab4ff}}pre{{background:#1c1c1c;padding:1rem;overflow-x:auto}}.map{{position:relative;width:384px;height:384px;overflow:hidden;border-radius:8px;margin:.5rem 0}}.map img{{position:absolute;width:256px;height:256px}}.marker{{position:absolute;width:14px;height:14px;background:#e33;border:2px solid #fff;border-radius:50%;left:185px;top:185px;box-shadow:0 0 4px #0008}}table{{border-collapse:collapse}}td{{padding:.2rem .6rem}}</style>\
+         </head><body><h1>Phone location</h1>\
+         <p><a href=\"/\">← mirror status</a> · Mac-hosted Tier-2 mirror (OwnTracks direct + GPX via Syncthing); phone page via tunnel is primary while Termux is up.</p>\
+         {current}\
+         <h2>Sources</h2><ul>{}{}{}</ul>{raw_fields}\
+         <h2>Trip</h2><p>{today_miles:.1} mi today · {total_miles:.1} mi total (Mac-ingested history)</p>\
+         <h2>Recent fixes</h2><table><tr><th>time</th><th>lat</th><th>lon</th><th>source</th></tr>{rows}</table>\
+         </body></html>",
+        source_row("OwnTracks (Mac ingest)", &own),
+        source_row("GPX (Syncthing)", &gpx),
+        source_row("Mac (CoreLocation/IP)", &mac_own),
+    )
+}
+
+/// Reads one HTTP request, looping until the Content-Length body
+/// is complete. A single `read()` is not enough: headers and body
+/// can arrive in separate segments (observed 2026-12-13 — an
+/// OwnTracks POST whose body landed in a second segment truncated
+/// owntracks-last.json to zero bytes via the empty-body fallthrough).
+fn read_ingest_request(stream: &mut TcpStream) -> String {
+    let mut buf: Vec<u8> = Vec::new();
+    let mut chunk = [0u8; 8192];
+    loop {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                buf.extend_from_slice(&chunk[..n]);
+                if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                    let headers = String::from_utf8_lossy(&buf[..pos]);
+                    let content_length = headers
+                        .lines()
+                        .find_map(|l| {
+                            let (k, v) = l.split_once(':')?;
+                            if k.trim().eq_ignore_ascii_case("content-length") {
+                                v.trim().parse::<usize>().ok()
+                            } else {
+                                None
+                            }
+                        })
+                        .unwrap_or(0);
+                    if buf.len() >= pos + 4 + content_length {
+                        break;
+                    }
+                }
+                if buf.len() > 65_536 {
+                    break;
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    String::from_utf8_lossy(&buf).to_string()
+}
+
+fn handle_ingest_stream(mut stream: TcpStream) {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let request = read_ingest_request(&mut stream);
+    let method = request.split_whitespace().next().unwrap_or("GET");
+    let path = request
+        .split_whitespace()
+        .nth(1)
+        .unwrap_or("/")
+        .split('?')
+        .next()
+        .unwrap_or("/")
+        .to_string();
+    let body = request.split("\r\n\r\n").nth(1).unwrap_or("").to_string();
+    if path == "/healthz" {
+        ingest_respond(&mut stream, 200, "OK", "text/plain", "ok");
+    } else if path == "/owntracks" && method == "POST" {
+        handle_ingest_post(&mut stream, &body);
+    } else if path == "/events" && method == "POST" {
+        handle_events_post(&mut stream, &body);
+    } else if path == "/location.json" {
+        match mac_latest_location() {
+            Some(fix) => ingest_respond(
+                &mut stream,
+                200,
+                "OK",
+                "application/json",
+                &phonekit_domain::render_location_json(&fix),
+            ),
+            None => ingest_respond(
+                &mut stream,
+                503,
+                "Service Unavailable",
+                "application/json",
+                "{\"error\":\"no location yet\"}",
+            ),
+        }
+    } else if path == "/status.json" {
+        ingest_respond(
+            &mut stream,
+            200,
+            "OK",
+            "application/json",
+            &phonekit_domain::render_status_json(&mirror_report()),
+        );
+    } else if path == "/location" {
+        ingest_respond(&mut stream, 200, "OK", "text/html", &location_page_html());
+    } else if path.starts_with("/tile/") {
+        handle_tile(&mut stream, &path);
+    } else if path == "/" {
+        ingest_respond(
+            &mut stream,
+            200,
+            "OK",
+            "text/html",
+            &phonekit_domain::render_status_html(&mirror_report()),
+        );
+    } else {
+        ingest_respond(&mut stream, 404, "Not Found", "text/plain", "not found");
+    }
+}
+
+fn handle_ingest_post(stream: &mut TcpStream, body: &str) {
+    use phonekit_domain::location_record::{LocationRecord, LocationSource};
+    let Some(store) = mac_store() else {
+        ingest_respond(
+            stream,
+            500,
+            "Internal Server Error",
+            "text/plain",
+            "store unavailable",
+        );
+        return;
+    };
+    let incoming = serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| fix_from_value(&v));
+    // Never touch the store with an unparseable/empty body: a
+    // fragmented POST reads as empty (2026-12-13 truncation
+    // incident). Accept with 200; the next complete POST supersedes.
+    let Some(fix) = incoming else {
+        ingest_respond(stream, 200, "OK", "text/plain", "ok");
+        return;
+    };
+    let stored_tst = store
+        .latest_by_source(LocationSource::OwnTracks)
+        .ok()
+        .flatten()
+        .map(|r| r.ts_epoch);
+    // Same stale-replay guard as the phone handler: OwnTracks
+    // republishes cached fixes verbatim (same tst) when Android
+    // serves from cache; never let those rewind the stored fix.
+    if phonekit_domain::is_stale_fix(stored_tst, fix.tst_epoch) {
+        ingest_respond(stream, 200, "OK", "text/plain", "ok");
+        return;
+    }
+    let mut rec = match LocationRecord::from_fix(&fix, LocationSource::OwnTracks, "phone") {
+        Some(r) => r,
+        None => {
+            ingest_respond(stream, 200, "OK", "text/plain", "ok");
+            return;
+        }
+    };
+    rec.raw_json = Some(body.to_string());
+    if let Err(e) = store.insert(&rec, true) {
+        ingest_respond(
+            stream,
+            500,
+            "Internal Server Error",
+            "text/plain",
+            &format!("store insert: {e}"),
+        );
+        return;
+    }
+    ingest_respond(stream, 200, "OK", "text/plain", "ok");
+}
+
+/// Phone outbox drain endpoint: a JSON array of wire records
+/// (`location_store::record_to_json`). INSERT OR IGNORE keeps retries
+/// idempotent. Returns how many rows were new.
+fn handle_events_post(stream: &mut TcpStream, body: &str) {
+    let Some(store) = mac_store() else {
+        ingest_respond(
+            stream,
+            500,
+            "Internal Server Error",
+            "text/plain",
+            "store unavailable",
+        );
+        return;
+    };
+    let Ok(rows) = serde_json::from_str::<Vec<serde_json::Value>>(body) else {
+        ingest_respond(stream, 200, "OK", "text/plain", "stored 0");
+        return;
+    };
+    let mut stored = 0;
+    for v in &rows {
+        if let Some(rec) = phonekit_infra::location_store::record_from_json(v) {
+            if store.insert(&rec, true).unwrap_or(false) {
+                stored += 1;
+            }
+        }
+    }
+    ingest_respond(stream, 200, "OK", "text/plain", &format!("stored {stored}"));
+}
+
+/// Mac ingest receiver: `phonekit-mac ingest` (long-running).
+/// Exposed on the tailnet by `tailscale serve` -> 127.0.0.1:8401.
+fn ingest() -> ! {
+    // One-time legacy import into the canonical store: the pre-DB
+    // JSONL files stay on disk untouched, rows collapse on the
+    // natural key so this is safe to repeat every startup.
+    if let Some(store) = mac_store() {
+        use phonekit_domain::location_record::LocationSource;
+        let dir = ingest_dir();
+        let imported = store
+            .import_jsonl(
+                &dir.join("owntracks-history.jsonl"),
+                LocationSource::OwnTracks,
+                "phone",
+            )
+            .unwrap_or(0);
+        let last = std::fs::read_to_string(dir.join("owntracks-last.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+            .and_then(|v| fix_from_value(&v))
+            .and_then(|f| {
+                phonekit_domain::location_record::LocationRecord::from_fix(
+                    &f,
+                    LocationSource::OwnTracks,
+                    "phone",
+                )
+            });
+        if let Some(rec) = last {
+            let _ = store.insert(&rec, true);
+        }
+        sync_gpx_into_store(&store);
+        println!(
+            "store: {} row(s), {imported} imported from legacy jsonl",
+            store.count().unwrap_or(0)
+        );
+    }
+    // Track the Mac's own location into the same store every 5 min:
+    // when the phone is dead (or its GPS frozen) the Mac is the only
+    // witness of movement. Own thread so probes never block serving.
+    std::thread::spawn(|| loop {
+        if let Some(store) = mac_store() {
+            record_mac_location(&store);
+        }
+        std::thread::sleep(Duration::from_secs(300));
+    });
+    let addr = ("127.0.0.1", INGEST_PORT);
+    let listener = TcpListener::bind(addr).expect("bind ingest listener");
+    println!("phonekit-mac ingest serving http://{}:{}/", addr.0, addr.1);
+    for stream in listener.incoming() {
+        match stream {
+            Ok(s) => {
+                std::thread::spawn(|| handle_ingest_stream(s));
+            }
+            Err(_) => continue,
+        }
+    }
+    std::process::exit(1)
+}
+
+fn main() {
+    let cmd = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "doctor".to_string());
+    let ok = match cmd.as_str() {
+        "doctor" => doctor(),
+        "pregen" => pregen(),
+        "status" => status(),
+        "tunnel" => tunnel(),
+        "deploy" => deploy(),
+        "smoke" => smoke(),
+        "check" => gates(),
+        "swiftbar" => swiftbar(),
+        "locate" => locate(),
+        "ingest" => {
+            ingest();
+        }
+        _ => {
+            eprintln!(
+                "usage: phonekit-mac <doctor|pregen|status|tunnel|deploy|smoke|check|swiftbar|locate|ingest>"
+            );
+            false
+        }
+    };
+    std::process::exit(if ok { 0 } else { 1 });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sha256_known_vector() {
+        assert_eq!(
+            sha256_hex("abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
+
+    #[test]
+    fn ingest_fix_from_owntracks_value() {
+        let v: serde_json::Value = serde_json::from_str(
+            "{\"lat\":34.4995391,\"lon\":-79.3095272,\"tst\":1797061573,\"vel\":3.5,\"cog\":90.0}",
+        )
+        .expect("valid json");
+        let fix = fix_from_value(&v).expect("fix parses");
+        assert_eq!(fix.lat, 34.4995391);
+        assert_eq!(fix.tst_epoch, Some(1_797_061_573));
+        assert_eq!(fix.speed_mps, Some(3.5));
+        assert_eq!(fix_from_value(&serde_json::json!({"foo": 1})), None);
+    }
+
+    #[test]
+    fn tile_path_parsing() {
+        assert_eq!(
+            parse_tile_path("/tile/15/100/200.png"),
+            Some((15, 100, 200))
+        );
+        assert_eq!(parse_tile_path("/tile/0/0/0.png"), Some((0, 0, 0)));
+        assert_eq!(parse_tile_path("/tile/25/0/0.png"), None);
+        assert_eq!(parse_tile_path("/tile/a/b/c.png"), None);
+        assert_eq!(parse_tile_path("/tile/15/100/200"), None);
+        assert_eq!(parse_tile_path("/tile/15/100/200.png/extra"), None);
+        assert_eq!(parse_tile_path("/location"), None);
+    }
+
+    #[test]
+    fn extract_apikey_like_text() {
+        assert_eq!(
+            extract_between("<apikey>XYZ</apikey>", "<apikey>", "</apikey>").as_deref(),
+            Some("XYZ")
+        );
+    }
+}

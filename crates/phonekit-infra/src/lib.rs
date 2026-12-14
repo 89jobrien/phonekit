@@ -1,4 +1,38 @@
-use crate::domain::{
+//! phonekit infrastructure adapters.
+//!
+//! One adapter per external system is the target shape; today this
+//! single file holds ~10 of them (~1,500 lines). Split, behaviour-
+//! neutral, into sibling modules (directory style, one per system):
+//! - rsync: RsyncPhotoSync + rsync_to_mac (+ mac host/key/dest here)
+//! - termux: TermuxBatteryProbe (battery), clipboard get/set
+//! - exif: extract_exif (kamadak-exif behind ExifExtractor port)
+//! - scan/fs: scan, append_line, hashing, quarantine moves, rotation
+//! - http: serve + handle_stream (see http/mod.rs stub)
+//! - config_store: read_config/write_config TOML+legacy (see stub)
+//! - tiles: mbtiles lookup, tile cache/fetch, content-type sniffing
+//! - location: latest_location (OwnTracks file + GPX tail), history
+//! - ops: git_backup, ship_logs, bwtest, make_qr_png, storage_rows
+//! - status: gather_status probe collection (assembly moves to
+//!   domain services::StatusAssembler; raw collection stays here)
+//!
+//! TODO(solid/di): adapters must take configuration via constructor,
+//! not re-read files/env per call. Today `mac_host()`/`mac_key()`/
+//! `serve_addr()` call `read_config()` on every use (59 `home()` /
+//! `read_config()` call sites in this file) and `RsyncPhotoSync` is a
+//! unit struct reaching global state inside `sync()`. Target:
+//! `RsyncPhotoSync::new(mac_host, mac_key, dest)` built once in the
+//! composition root (crates/phonekit/src/main.rs). Blocked-by
+//! relationship: conformance live tests for PhotoSync need this first.
+//!
+//! TODO(solid/config-errors): `read_config` silently falls back to
+//! legacy/default when the TOML file exists but fails to parse — a
+//! broken config is invisible. Surface the parse error (log to
+//! audit.log at minimum) when the ConfigStore port lands.
+pub mod config_store;
+pub mod http;
+pub mod location_store;
+
+use phonekit_domain::{
     BatteryHealth, BatteryProbe, BatteryReading, ChargeStatus, PhonekitError, PhotoSync, Snapshot,
 };
 use std::io::Write;
@@ -125,6 +159,33 @@ impl BatteryProbe for TermuxBatteryProbe {
     }
 }
 
+/// Polls Termux:API for one fresh fix and stores the raw JSON to
+/// `~/termux-location-last.json` (read back by `latest_location`).
+/// This is the fallback that does not depend on the OwnTracks app:
+/// when OwnTracks' background service replays a cached 02:46 fix
+/// (2026-12-12 incident), a fresh poll here still advances coords.
+/// Bounded by `timeout 60` so a GPS provider that never answers
+/// cannot stall the watch loop. Fails (Probe) when the Termux:API
+/// app is not installed — its CLI prints a notice and exits 0, which
+/// the parser rejects.
+pub fn poll_termux_location(provider: &str) -> Result<phonekit_domain::LocationFix, PhonekitError> {
+    let output = Command::new("timeout")
+        .args(["60", "termux-location", "-p", provider, "-r", "once"])
+        .output()
+        .map_err(|e| PhonekitError::Probe(format!("spawn termux-location: {e}")))?;
+    let raw = String::from_utf8_lossy(&output.stdout).to_string();
+    let fix = phonekit_domain::parse_termux_location(&raw).ok_or_else(|| {
+        PhonekitError::Probe(format!(
+            "termux-location: no fix (exit {}, out: {})",
+            output.status,
+            raw.trim().chars().take(80).collect::<String>()
+        ))
+    })?;
+    std::fs::write(home().join("termux-location-last.json"), &raw)
+        .map_err(|e| PhonekitError::Io(format!("write termux-location-last.json: {e}")))?;
+    Ok(fix)
+}
+
 pub struct RsyncPhotoSync;
 
 /// rsync `files` (relative to `root`) to `dest` on the Mac over tailnet SSH.
@@ -178,8 +239,8 @@ pub fn notes_dir() -> PathBuf {
     home().join("storage").join("shared").join("Notes")
 }
 
-pub fn extract_exif(path: &Path) -> crate::domain::ExifInfo {
-    let mut info = crate::domain::ExifInfo::empty();
+pub fn extract_exif(path: &Path) -> phonekit_domain::ExifInfo {
+    let mut info = phonekit_domain::ExifInfo::empty();
     let Ok(file) = std::fs::File::open(path) else {
         return info;
     };
@@ -289,7 +350,7 @@ fn uptime_secs() -> u64 {
     Command::new("uptime")
         .output()
         .ok()
-        .map(|o| crate::domain::parse_uptime_output(&String::from_utf8_lossy(&o.stdout)))
+        .map(|o| phonekit_domain::parse_uptime_output(&String::from_utf8_lossy(&o.stdout)))
         .unwrap_or(0)
 }
 
@@ -321,7 +382,7 @@ fn list_relative_files(root: &Path) -> Vec<String> {
     out
 }
 
-fn service_states() -> Vec<crate::domain::ServiceState> {
+fn service_states() -> Vec<phonekit_domain::ServiceState> {
     let svdir = home()
         .parent()
         .map(|p| p.join("usr/var/service"))
@@ -346,7 +407,7 @@ fn service_states() -> Vec<crate::domain::ServiceState> {
     for line in text.lines() {
         let running = line.starts_with("run:");
         if let Some(name) = line.split(": ").nth(1).and_then(|r| r.split(':').next()) {
-            states.push(crate::domain::ServiceState {
+            states.push(phonekit_domain::ServiceState {
                 name: name.trim().to_string(),
                 running,
             });
@@ -355,7 +416,7 @@ fn service_states() -> Vec<crate::domain::ServiceState> {
     states
 }
 
-fn syncthing_state() -> Option<crate::domain::SyncthingState> {
+fn syncthing_state() -> Option<phonekit_domain::SyncthingState> {
     let config = std::fs::read_to_string(home().join(".syncthing/config.xml")).ok()?;
     let start = config.find("<apikey>")? + "<apikey>".len();
     let end = config[start..].find("</apikey>")? + start;
@@ -370,7 +431,7 @@ fn syncthing_state() -> Option<crate::domain::SyncthingState> {
         .output()
         .ok()?;
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).ok()?;
-    Some(crate::domain::SyncthingState {
+    Some(phonekit_domain::SyncthingState {
         local_files: value["localFiles"].as_u64()?,
         global_files: value["globalFiles"].as_u64()?,
         need_files: value["needFiles"].as_u64()?,
@@ -402,10 +463,10 @@ struct TomlConfig {
     geofence: Option<TomlGeofence>,
 }
 
-fn parse_toml_config(text: &str) -> Option<crate::domain::PhonekitConfig> {
+fn parse_toml_config(text: &str) -> Option<phonekit_domain::PhonekitConfig> {
     let parsed: TomlConfig = toml::from_str(text).ok()?;
     let geo = parsed.geofence.unwrap_or_default();
-    Some(crate::domain::PhonekitConfig {
+    Some(phonekit_domain::PhonekitConfig {
         device_name: parsed.device_name,
         watch_quiet_secs: parsed.watch_quiet_secs,
         tile_fetch_enabled: parsed.tile_fetch_enabled.unwrap_or(true),
@@ -419,7 +480,7 @@ fn parse_toml_config(text: &str) -> Option<crate::domain::PhonekitConfig> {
     })
 }
 
-pub fn read_config() -> crate::domain::PhonekitConfig {
+pub fn read_config() -> phonekit_domain::PhonekitConfig {
     // TOML is canonical; legacy key=value .phonekit.conf is the fallback.
     if let Ok(text) = std::fs::read_to_string(home().join(".phonekit.toml")) {
         if let Some(cfg) = parse_toml_config(&text) {
@@ -427,8 +488,8 @@ pub fn read_config() -> crate::domain::PhonekitConfig {
         }
     }
     match std::fs::read_to_string(home().join(".phonekit.conf")) {
-        Ok(text) => crate::domain::parse_config(&text),
-        Err(_) => crate::domain::PhonekitConfig::default(),
+        Ok(text) => phonekit_domain::parse_config(&text),
+        Err(_) => phonekit_domain::PhonekitConfig::default(),
     }
 }
 
@@ -436,7 +497,7 @@ fn toml_escape(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
-pub fn write_config(cfg: &crate::domain::PhonekitConfig) -> Result<(), PhonekitError> {
+pub fn write_config(cfg: &phonekit_domain::PhonekitConfig) -> Result<(), PhonekitError> {
     let mut out = String::from(
         "# phonekit config — edits take effect on next page load, no restart needed.\n",
     );
@@ -472,26 +533,6 @@ pub fn write_config(cfg: &crate::domain::PhonekitConfig) -> Result<(), PhonekitE
         .map_err(|e| PhonekitError::Io(format!("write config: {e}")))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn toml_config_parsing() {
-        let cfg = parse_toml_config(
-            "device_name = \"Bob's Phone\"\nwatch_quiet_secs = 30\ntile_fetch_enabled = false\nmac_host = \"u@h\"\n\n[geofence]\nlat = 34.5\nlon = -79.3\nradius_m = 800\n",
-        )
-        .unwrap();
-        assert_eq!(cfg.device_name.as_deref(), Some("Bob's Phone"));
-        assert_eq!(cfg.watch_quiet_secs, Some(30));
-        assert!(!cfg.tile_fetch_enabled);
-        assert_eq!(cfg.mac_host.as_deref(), Some("u@h"));
-        assert_eq!(cfg.geofence_lat, Some(34.5));
-        assert_eq!(cfg.geofence_radius_m, Some(800));
-        assert!(parse_toml_config("not = [valid").is_none());
-    }
-}
-
 fn device_name() -> String {
     // Config file wins so the display name can change without a rebuild:
     // $HOME/.phonekit.toml (or legacy .phonekit.conf) `device_name`.
@@ -514,10 +555,10 @@ fn device_name() -> String {
 }
 
 fn battery_levels() -> Vec<u8> {
-    crate::domain::parse_battery_levels(&read_tail_text(&home().join("battery.log"), 262_144))
+    phonekit_domain::parse_battery_levels(&read_tail_text(&home().join("battery.log"), 262_144))
 }
 
-pub fn gather_status() -> crate::domain::StatusReport {
+pub fn gather_status() -> phonekit_domain::StatusReport {
     let location = latest_location();
     let location_age_secs = location.as_ref().and_then(|fix| fix.tst_epoch).map(|tst| {
         let now = SystemTime::now()
@@ -531,11 +572,11 @@ pub fn gather_status() -> crate::domain::StatusReport {
         .duration_since(SystemTime::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    let (today_miles, total_miles) = crate::domain::trip_miles(&history, now_epoch);
+    let (today_miles, total_miles) = phonekit_domain::trip_miles(&history, now_epoch);
     let driving_label = location
         .as_ref()
-        .and_then(|fix| crate::domain::driving_label(fix, location_age_secs));
-    crate::domain::StatusReport {
+        .and_then(|fix| phonekit_domain::driving_label(fix, location_age_secs));
+    phonekit_domain::StatusReport {
         battery: TermuxBatteryProbe.read().ok(),
         disk_use_pct: disk_use_pct(),
         uptime_secs: uptime_secs(),
@@ -547,7 +588,7 @@ pub fn gather_status() -> crate::domain::StatusReport {
         device_name: device_name(),
         location,
         location_age_secs,
-        notes: crate::domain::md_notes(&list_relative_files(&notes_dir())),
+        notes: phonekit_domain::md_notes(&list_relative_files(&notes_dir())),
         battery_tail: battery_tail(),
         today_miles,
         total_miles,
@@ -570,7 +611,7 @@ fn render_note(rel: &str) -> Option<String> {
     pulldown_cmark::html::push_html(&mut body, pulldown_cmark::Parser::new(&md));
     Some(format!(
         "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{}</title><style>body{{font-family:system-ui,sans-serif;background:#111;color:#eee;max-width:720px;margin:2rem auto;padding:0 1rem;line-height:1.5}}a{{color:#8ab4ff}}pre{{overflow-x:auto}}</style></head><body><p><a href=\"/\">← status</a></p>{body}</body></html>",
-        crate::domain::escape_html(rel)
+        phonekit_domain::escape_html(rel)
     ))
 }
 
@@ -628,7 +669,7 @@ pub fn sync_all_now() -> Result<usize, PhonekitError> {
         .and_then(|m| m.modified())
         .unwrap_or(SystemTime::UNIX_EPOCH);
     let snap = scan(&dcim);
-    let files = crate::domain::newer_than(&snap, cutoff);
+    let files = phonekit_domain::newer_than(&snap, cutoff);
     let count = files.len();
     if count > 0 {
         RsyncPhotoSync.sync(&dcim, &files)?;
@@ -789,7 +830,7 @@ pub fn bwtest() -> Result<String, PhonekitError> {
     let start = std::time::Instant::now();
     rsync_to_mac(&home(), &[file], &format!("{}/bwtest/", mac_backup_dir()))?;
     let elapsed = start.elapsed().as_secs_f64();
-    Ok(crate::domain::format_bwtest_line(
+    Ok(phonekit_domain::format_bwtest_line(
         &timestamp()?,
         bytes,
         elapsed,
@@ -812,7 +853,7 @@ pub fn gallery_entries() -> Vec<String> {
     let snap = scan(&dcim);
     let mut items: Vec<(SystemTime, String)> = snap
         .iter()
-        .filter(|(p, _)| crate::domain::is_image_path(p))
+        .filter(|(p, _)| phonekit_domain::is_image_path(p))
         .filter_map(|(p, (_, mtime))| {
             p.strip_prefix(&dcim)
                 .ok()
@@ -904,26 +945,32 @@ pub fn move_to_quarantine(files: &[String]) -> Result<usize, PhonekitError> {
     Ok(moved)
 }
 
-/// Latest fix from GPS Logger GPX files in shared storage, if present.
-pub fn latest_location() -> Option<crate::domain::LocationFix> {
+/// Latest fix across all location sources, if any: the live
+/// OwnTracks post file, GPS Logger GPX exports in shared storage,
+/// and direct Termux:API polls (`poll_termux_location`).
+/// The newest by timestamp wins — previously the OwnTracks file won
+/// unconditionally, so when OwnTracks froze on a cached fix (same tst
+/// replayed every 2 minutes, 2026-12-12 incident) a fresher GPX
+/// track could never surface.
+pub fn latest_location() -> Option<phonekit_domain::LocationFix> {
     use std::io::{Read as _, Seek, SeekFrom};
-    // OwnTracks (live HTTP posts) wins over exported GPX tracks.
-    if let Ok(text) = std::fs::read_to_string(home().join("owntracks-last.json")) {
-        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
-            if let (Some(lat), Some(lon)) = (v["lat"].as_f64(), v["lon"].as_f64()) {
-                let tst = v["tst"].as_u64();
-                let time = tst.map(|t| t.to_string()).unwrap_or_default();
-                return Some(crate::domain::LocationFix {
-                    lat,
-                    lon,
-                    time,
-                    tst_epoch: tst,
-                    speed_mps: v["vel"].as_f64(),
-                    course_deg: v["cog"].as_f64(),
-                });
-            }
-        }
-    }
+    let owntracks = std::fs::read_to_string(home().join("owntracks-last.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|v| {
+            let lat = v["lat"].as_f64()?;
+            let lon = v["lon"].as_f64()?;
+            let tst = v["tst"].as_u64();
+            let time = tst.map(|t| t.to_string()).unwrap_or_default();
+            Some(phonekit_domain::LocationFix {
+                lat,
+                lon,
+                time,
+                tst_epoch: tst,
+                speed_mps: v["vel"].as_f64(),
+                course_deg: v["cog"].as_f64(),
+            })
+        });
     let shared = home().join("storage").join("shared");
     let mut newest: Option<(SystemTime, PathBuf)> = None;
     for (path, (_, modified)) in [
@@ -945,14 +992,22 @@ pub fn latest_location() -> Option<crate::domain::LocationFix> {
             newest = Some((modified, path));
         }
     }
-    let (_, file) = newest?;
-    let mut f = std::fs::File::open(&file).ok()?;
-    let len = f.metadata().ok()?.len();
-    f.seek(SeekFrom::Start(len.saturating_sub(65_536))).ok()?;
-    let mut bytes = Vec::new();
-    f.read_to_end(&mut bytes).ok()?;
-    let tail = String::from_utf8_lossy(&bytes);
-    crate::domain::parse_last_gpx_point(&tail)
+    let gpx = newest.and_then(|(_, file)| {
+        let mut f = std::fs::File::open(&file).ok()?;
+        let len = f.metadata().ok()?.len();
+        f.seek(SeekFrom::Start(len.saturating_sub(65_536))).ok()?;
+        let mut bytes = Vec::new();
+        f.read_to_end(&mut bytes).ok()?;
+        let tail = String::from_utf8_lossy(&bytes);
+        phonekit_domain::parse_last_gpx_point(&tail)
+    });
+    // Third source: direct Termux:API polls by the watch loop
+    // (~/termux-location-last.json). Folded last so a fresh poll wins
+    // over both a replayed OwnTracks fix and an older GPX tail.
+    let termux_fix = std::fs::read_to_string(home().join("termux-location-last.json"))
+        .ok()
+        .and_then(|text| phonekit_domain::parse_termux_location(&text));
+    phonekit_domain::newest_fix(phonekit_domain::newest_fix(owntracks, gpx), termux_fix)
 }
 
 /// Tile packs (mbtiles) searched in `tiles.mbtiles` at home/shared root
@@ -1081,7 +1136,7 @@ fn tile_data(z: u32, x: u32, y: u32) -> Option<(Vec<u8>, &'static str)> {
     Some((bytes, ct))
 }
 
-fn fix_from_owntracks_value(v: &serde_json::Value) -> Option<crate::domain::LocationFix> {
+fn fix_from_owntracks_value(v: &serde_json::Value) -> Option<phonekit_domain::LocationFix> {
     let lat = v["lat"].as_f64()?;
     let lon = v["lon"].as_f64()?;
     // History lines store the epoch under "time" (render_location_json);
@@ -1091,7 +1146,7 @@ fn fix_from_owntracks_value(v: &serde_json::Value) -> Option<crate::domain::Loca
             .as_str()
             .and_then(|s| s.trim().parse::<u64>().ok())
     });
-    Some(crate::domain::LocationFix {
+    Some(phonekit_domain::LocationFix {
         lat,
         lon,
         time: tst.map(|t| t.to_string()).unwrap_or_default(),
@@ -1132,7 +1187,7 @@ fn read_tail_text(path: &Path, max_bytes: u64) -> String {
     }
 }
 
-fn load_history() -> Vec<crate::domain::LocationFix> {
+fn load_history() -> Vec<phonekit_domain::LocationFix> {
     read_tail_text(&home().join("owntracks-history.jsonl"), 1_048_576)
         .lines()
         .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
@@ -1163,13 +1218,51 @@ pub fn serve() -> Result<(), PhonekitError> {
     Ok(())
 }
 
-fn handle_stream(mut stream: std::net::TcpStream) {
+/// Reads one HTTP request, looping until the Content-Length body
+/// is complete. A single `read()` returns whatever segment arrived
+/// first — headers and body in separate segments read as an empty
+/// body, which the /owntracks handler would then write over the
+/// stored fix (truncating it; observed on the Mac mirror 2026-12-13).
+fn read_http_request(stream: &mut std::net::TcpStream) -> String {
     use std::io::Read as _;
+    let mut buf: Vec<u8> = Vec::new();
+    let mut chunk = [0u8; 8192];
+    loop {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                buf.extend_from_slice(&chunk[..n]);
+                if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                    let headers = String::from_utf8_lossy(&buf[..pos]);
+                    let content_length = headers
+                        .lines()
+                        .find_map(|l| {
+                            let (k, v) = l.split_once(':')?;
+                            if k.trim().eq_ignore_ascii_case("content-length") {
+                                v.trim().parse::<usize>().ok()
+                            } else {
+                                None
+                            }
+                        })
+                        .unwrap_or(0);
+                    if buf.len() >= pos + 4 + content_length {
+                        break;
+                    }
+                }
+                if buf.len() > 65_536 {
+                    break;
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    String::from_utf8_lossy(&buf).to_string()
+}
+
+fn handle_stream(mut stream: std::net::TcpStream) {
     {
         let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(2)));
-        let mut buf = [0u8; 8192];
-        let n = stream.read(&mut buf).unwrap_or(0);
-        let request = String::from_utf8_lossy(&buf[..n]);
+        let request = read_http_request(&mut stream);
         let method = request
             .split_whitespace()
             .next()
@@ -1188,44 +1281,74 @@ fn handle_stream(mut stream: std::net::TcpStream) {
             respond(&mut stream, 200, "OK", "text/plain", "ok");
         } else if path == "/owntracks" {
             if method == "POST" {
-                match std::fs::write(home().join("owntracks-last.json"), &body) {
-                    Ok(()) => {
-                        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&body) {
-                            if let Some(fix) = fix_from_owntracks_value(&v) {
-                                let prev = load_history().last().cloned();
-                                let is_dupe = prev
-                                    .as_ref()
-                                    .map(|p| crate::domain::is_duplicate_fix(p, &fix))
-                                    .unwrap_or(false);
-                                if !is_dupe {
-                                    let _ = append_line(
-                                        &home().join("owntracks-history.jsonl"),
-                                        &crate::domain::render_location_json(&fix),
-                                    );
-                                }
-                                let cfg = read_config();
-                                if let (Some(p), Some((clat, clon, radius))) =
-                                    (prev.as_ref(), crate::domain::valid_geofence(&cfg))
-                                {
-                                    if let Some(kind) = crate::domain::geofence_transition(
-                                        p, &fix, clat, clon, radius,
-                                    ) {
-                                        let detail = format!("{},{}", fix.lat, fix.lon);
-                                        let _ = write_alert(kind, &detail);
-                                        append_audit(kind, &detail);
-                                    }
-                                }
-                            }
-                        }
-                        respond(&mut stream, 200, "OK", "text/plain", "ok")
-                    }
-                    Err(e) => respond(
+                // Stale-replay guard: OwnTracks re-publishes its retained
+                // cached fix verbatim (same tst) when Android serves it
+                // from cache — on 2026-12-12 it did so every 2 minutes for
+                // 16h while the phone drove elsewhere, freezing the status
+                // page coords. Never let such a POST rewind
+                // owntracks-last.json or re-enter history; accept with 200
+                // so the app does not queue and retry-storm. Unparseable
+                // or empty bodies (fragmented POSTs) never touch the
+                // stored fix — writing them would truncate it.
+                let incoming = serde_json::from_str::<serde_json::Value>(&body)
+                    .ok()
+                    .and_then(|v| fix_from_owntracks_value(&v));
+                let stored_tst = std::fs::read_to_string(home().join("owntracks-last.json"))
+                    .ok()
+                    .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+                    .and_then(|v| fix_from_owntracks_value(&v))
+                    .and_then(|f| f.tst_epoch);
+                let stale = phonekit_domain::is_stale_fix(
+                    stored_tst,
+                    incoming.as_ref().and_then(|f| f.tst_epoch),
+                );
+                if incoming.is_none() || stale {
+                    respond(&mut stream, 200, "OK", "text/plain", "ok");
+                } else if let Err(e) = std::fs::write(home().join("owntracks-last.json"), &body) {
+                    respond(
                         &mut stream,
                         500,
                         "Internal Server Error",
                         "text/plain",
                         &format!("write owntracks: {e}"),
-                    ),
+                    );
+                } else {
+                    {
+                        if let Some(fix) = incoming {
+                            let prev = load_history().last().cloned();
+                            // Persistent store: every accepted fix goes to
+                            // the SQLite outbox (pushed to the Mac when
+                            // reachable); the JSONL keeps only the
+                            // jitter-deduped tail for the page.
+                            location_store::record_location(
+                                &fix,
+                                phonekit_domain::location_record::LocationSource::OwnTracks,
+                            );
+                            let is_dupe = prev
+                                .as_ref()
+                                .map(|p| phonekit_domain::is_duplicate_fix(p, &fix))
+                                .unwrap_or(false);
+                            if !is_dupe {
+                                let _ = append_line(
+                                    &home().join("owntracks-history.jsonl"),
+                                    &phonekit_domain::render_location_json(&fix),
+                                );
+                            }
+                            let cfg = read_config();
+                            if let (Some(p), Some((clat, clon, radius))) =
+                                (prev.as_ref(), phonekit_domain::valid_geofence(&cfg))
+                            {
+                                if let Some(kind) = phonekit_domain::geofence_transition(
+                                    p, &fix, clat, clon, radius,
+                                ) {
+                                    let detail = format!("{},{}", fix.lat, fix.lon);
+                                    let _ = write_alert(kind, &detail);
+                                    append_audit(kind, &detail);
+                                }
+                            }
+                        }
+                    }
+                    respond(&mut stream, 200, "OK", "text/plain", "ok");
                 }
             } else {
                 respond(
@@ -1239,11 +1362,14 @@ fn handle_stream(mut stream: std::net::TcpStream) {
         } else if path == "/hook/checkin" {
             if method == "POST" {
                 let ts = timestamp().unwrap_or_default();
-                let content =
-                    crate::domain::render_checkin_md(&ts, body.trim(), latest_location().as_ref());
+                let content = phonekit_domain::render_checkin_md(
+                    &ts,
+                    body.trim(),
+                    latest_location().as_ref(),
+                );
                 let dir = notes_dir().join("checkins");
                 let result = std::fs::create_dir_all(&dir).and_then(|()| {
-                    std::fs::write(dir.join(crate::domain::checkin_filename(&ts)), content)
+                    std::fs::write(dir.join(phonekit_domain::checkin_filename(&ts)), content)
                 });
                 match result {
                     Ok(()) => {
@@ -1298,7 +1424,7 @@ fn handle_stream(mut stream: std::net::TcpStream) {
                     200,
                     "OK",
                     "application/json",
-                    &crate::domain::render_battery_json(&reading),
+                    &phonekit_domain::render_battery_json(&reading),
                 ),
                 Err(e) => respond(
                     &mut stream,
@@ -1328,7 +1454,7 @@ fn handle_stream(mut stream: std::net::TcpStream) {
             }
         } else if path == "/gallery" {
             let entries = gallery_entries();
-            let html = crate::domain::render_gallery_html(&entries);
+            let html = phonekit_domain::render_gallery_html(&entries);
             // Warm the thumb cache in the background while the browser
             // requests individual thumbs (each is also generated on miss).
             std::thread::spawn(move || {
@@ -1346,7 +1472,7 @@ fn handle_stream(mut stream: std::net::TcpStream) {
                     parts[3].parse::<u32>(),
                     y.parse::<u32>(),
                 ) {
-                    (Ok(z), Ok(x), Ok(yy)) if crate::domain::valid_tile(z, x, yy) => {
+                    (Ok(z), Ok(x), Ok(yy)) if phonekit_domain::valid_tile(z, x, yy) => {
                         Some((z, x, yy))
                     }
                     _ => None,
@@ -1399,7 +1525,7 @@ fn handle_stream(mut stream: std::net::TcpStream) {
                     200,
                     "OK",
                     "application/json",
-                    &crate::domain::render_location_json(&fix),
+                    &phonekit_domain::render_location_json(&fix),
                 ),
                 None => respond(
                     &mut stream,
@@ -1410,7 +1536,7 @@ fn handle_stream(mut stream: std::net::TcpStream) {
                 ),
             }
         } else if path == "/settings" && method == "POST" {
-            let fields = crate::domain::parse_form(&body);
+            let fields = phonekit_domain::parse_form(&body);
             let get = |key: &str| {
                 fields
                     .iter()
@@ -1424,7 +1550,7 @@ fn handle_stream(mut stream: std::net::TcpStream) {
                 None => {}
             }
             if let Some(q) = get("watch_quiet_secs").and_then(|v| v.trim().parse::<u64>().ok()) {
-                cfg.watch_quiet_secs = Some(crate::domain::valid_quiet_secs(q));
+                cfg.watch_quiet_secs = Some(phonekit_domain::valid_quiet_secs(q));
             }
             if let Some(v) = get("tile_fetch_enabled") {
                 cfg.tile_fetch_enabled = v != "disabled";
@@ -1464,7 +1590,7 @@ fn handle_stream(mut stream: std::net::TcpStream) {
             match write_config(&cfg) {
                 Ok(()) => {
                     append_audit("settings", "saved");
-                    let html = crate::domain::render_settings_html(&cfg, true);
+                    let html = phonekit_domain::render_settings_html(&cfg, true);
                     respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
                 }
                 Err(e) => respond(
@@ -1480,16 +1606,16 @@ fn handle_stream(mut stream: std::net::TcpStream) {
             if cfg.device_name.is_none() {
                 cfg.device_name = Some(device_name());
             }
-            let html = crate::domain::render_settings_html(&cfg, false);
+            let html = phonekit_domain::render_settings_html(&cfg, false);
             respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
         } else if path == "/map" {
-            let html = crate::domain::render_interactive_map_html(latest_location().as_ref());
+            let html = phonekit_domain::render_interactive_map_html(latest_location().as_ref());
             respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
         } else if path == "/status.json" {
-            let json = crate::domain::render_status_json(&gather_status());
+            let json = phonekit_domain::render_status_json(&gather_status());
             respond(&mut stream, 200, "OK", "application/json", &json);
         } else if path == "/" || path == "/notes" || path == "/notes/" {
-            let html = crate::domain::render_status_html(&gather_status());
+            let html = phonekit_domain::render_status_html(&gather_status());
             respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
         } else if let Some(rel) = path.strip_prefix("/notes/") {
             let rel_owned = rel.replace("%20", " ");
@@ -1500,5 +1626,25 @@ fn handle_stream(mut stream: std::net::TcpStream) {
         } else {
             respond(&mut stream, 404, "Not Found", "text/plain", "not found");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn toml_config_parsing() {
+        let cfg = parse_toml_config(
+            "device_name = \"Bob's Phone\"\nwatch_quiet_secs = 30\ntile_fetch_enabled = false\nmac_host = \"u@h\"\n\n[geofence]\nlat = 34.5\nlon = -79.3\nradius_m = 800\n",
+        )
+        .unwrap();
+        assert_eq!(cfg.device_name.as_deref(), Some("Bob's Phone"));
+        assert_eq!(cfg.watch_quiet_secs, Some(30));
+        assert!(!cfg.tile_fetch_enabled);
+        assert_eq!(cfg.mac_host.as_deref(), Some("u@h"));
+        assert_eq!(cfg.geofence_lat, Some(34.5));
+        assert_eq!(cfg.geofence_radius_m, Some(800));
+        assert!(parse_toml_config("not = [valid").is_none());
     }
 }

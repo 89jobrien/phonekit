@@ -1,17 +1,21 @@
 [package]
 name = "phonekit-mac"
 version = "0.1.0"
-edition = "2021"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
 description = "macOS companion for phonekit: doctor, tunnel supervisor, thumbnail pre-generation, deploy/smoke/check"
-license = "MIT OR Apache-2.0"
-repository = "https://github.com/89jobrien/phonekit"
 readme = "README.md"
-authors = ["Joseph O'Brien"]
 keywords = ["termux", "android", "tailscale", "cli", "companion"]
 categories = ["command-line-utilities"]
 
-[workspace]
+[[bin]]
+name = "phonekit-mac"
+path = "src/main.rs"
 
 [dependencies]
-sha2 = "0.10"
-serde_json = "1"
+sha2.workspace = true
+serde_json.workspace = true
+phonekit-domain.workspace = true
+phonekit-infra.workspace = true

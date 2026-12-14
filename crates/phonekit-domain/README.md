@@ -18,9 +18,12 @@ Core logic (currently in `src/lib.rs`, split in progress — see the
 - Photo watch state machine (`WatchState`, `run_once`) — polling-based
   quiet-period sync decisions for Android FUSE storage
 - Battery readings, alerts, and low-battery duty cycling
-- Location: GPX/OwnTracks parsing, trip odometer, geofence transitions,
-  100 ft duplicate suppression
-- Config parsing (`PhonekitConfig`, legacy key=value format)
+- Location: GPX/OwnTracks/Termux:API parsing (incl. ISO-8601 → epoch),
+  trip odometer, geofence transitions, 100 ft duplicate suppression, and
+  the shared SQLite schema contract + `LocationRecord`
+  (`src/location_record.rs`)
+- Config parsing (`PhonekitConfig`, TOML primary with legacy key=value
+  fallback)
 - Status/gallery/settings/map rendering (pure string functions)
 
 Ports (`src/ports/mod.rs`):

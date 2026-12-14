@@ -29,15 +29,17 @@ workspace, nightly `cargo-fuzz` only).
   map. Hooks: clipboard set, battery JSON, sync-now, check-ins, OwnTracks ingest.
 - **Photo pipeline**: watch DCIM → rsync new files to the Mac; EXIF index
   (`index-photos`), blake3 dedupe report + quarantine, EXIF-date renaming.
-- **Location**: OwnTracks HTTP posts and/or GPS Logger GPX exports, history
-  with 100 ft dedupe, trip odometer, geofence arrival/departure alerts,
-  geo-stamped check-ins into the synced notes vault.
+- **Location**: OwnTracks HTTP posts, GPS Logger GPX exports, and
+  Termux:API polls, Mac-side ingest mirror, history with 100 ft dedupe,
+  trip odometer, geofence arrival/departure alerts, geo-stamped check-ins
+  into the synced notes vault.
 - **Tiles**: disk cache → local `.mbtiles` packs → server-side fetch, so
   browsers only ever talk to the phone over the tailnet.
 - **Ops**: hourly battery/netinfo logs with low-battery duty cycling, storage
   reports, QR generation, git bundle backups, log shipping, bandwidth tests,
   audit log of actions.
-- **Settings page** (`/settings`) backed by `~/.phonekit.conf`.
+- **Settings page** (`/settings`) backed by `~/.phonekit.toml` (legacy
+  `~/.phonekit.conf` fallback).
 
 ## Requirements
 
@@ -101,6 +103,8 @@ Mac — `~/.swiftbar/phonekit.conf`: `map_provider=apple|google|both|none`,
 phonekit-mac check     # fmt + test + clippy for both crates (Mac)
 phonekit-mac deploy    # rsync to phone, build, install, restart services
 phonekit-mac smoke     # live checks against the running page
+phonekit-mac locate    # record the Mac's own location into the store
+phonekit-mac ingest    # Mac-side receiver + mirror pages (127.0.0.1:8401)
 ```
 
 ## License

@@ -4,14 +4,19 @@ macOS companion for [phonekit](https://github.com/89jobrien/phonekit): the
 operator CLI for the phone-side daemon.
 
 Workspace member alongside `phonekit`, `phonekit-domain`, and
-`phonekit-infra`; it has no dependency on the phone crates (operator
-tooling only, talks to the phone over SSH/HTTP).
+`phonekit-infra`; it shares the domain parsers and the SQLite location
+store with the phone crates, and reaches the phone over the tailnet
+(direct HTTP first, SSH tunnel as backup).
 
 Subcommands: `doctor` (layered health checks), `tunnel` (self-healing SSH
-forward supervisor), `pregen` (thumbnail cache generation from the Syncthing
-DCIM mirror), `deploy` (rsync + rebuild + restart on the phone), `smoke`
-(live page checks), `check` (workspace fmt/test/clippy gates), `status`
-(pretty-print the phone status JSON), `swiftbar` (renders the SwiftBar menu).
+forward supervisor, used only while direct tailnet access is down),
+`pregen` (thumbnail cache generation from the Syncthing DCIM mirror),
+`deploy` (rsync + rebuild + restart on the phone), `smoke` (live page
+checks), `check` (workspace fmt/test/clippy gates), `status` (pretty-print
+the phone status JSON), `swiftbar` (renders the SwiftBar menu), `locate`
+(one-shot Mac location into the store), `ingest` (Tier-2 receiver:
+OwnTracks posts, phone outbox `/events`, mirror + `/location` pages on
+127.0.0.1:8401).
 
 See the repo root README for configuration (`~/.swiftbar/phonekit.conf`:
 `map_provider`, `phone_ip`, `phone_port`) and the SSH alias `phone`

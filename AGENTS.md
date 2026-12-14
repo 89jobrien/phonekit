@@ -51,6 +51,11 @@ Tailnet toolkit for a phone in an RV: Rust daemon/CLI for Termux on Android
   rewinds/truncates the stored fix).
 - GPS Logger GPX files are meant to arrive via Syncthing into
   `~/.tailscale/data/gps-logger` (folder created; pairing not yet set up).
+- Mac background location: TCC denies CoreLocation when phonekit-mac is
+  the parent process, so a separate LaunchAgent
+  (`com.phonekit.mac-corelocation`) runs CoreLocationCLI directly and
+  drops `mac-corelocation.json`, which ingest reads (fresh <= 15 min).
+  Never store the city-level ipgeo fallback in the background track.
 
 ## Environment quirks
 

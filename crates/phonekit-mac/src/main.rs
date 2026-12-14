@@ -652,67 +652,106 @@ fn mac_device_name() -> String {
     }
 }
 
-/// The Mac's own location: CoreLocation (accurate, permission-gated,
-/// Wi-Fi-assisted on a laptop) first, city-level IP geolocation as an
-/// always-available fallback. Returns the fix plus which source won.
-/// The CoreLocation helper self-terminates after a short fix timeout;
-/// this runs on the tracker thread so even a slow probe cannot block
-/// HTTP serving.
+/// Parses CoreLocationCLI `--json` output into a fix. Every number is
+/// encoded as a string ("latitude":"32.625869") and speed/direction use
+/// -1 sentinels when unknown. Coordinates must NOT be filtered for sign
+/// (longitude is negative in the western hemisphere); only the optional
+/// motion fields drop their sentinel. `time` ("2026-12-14 17:02:56
+/// +0000") is parsed to an epoch when possible, else now is used.
+fn core_json_fix(json: &str) -> Option<phonekit_domain::LocationFix> {
+    let v: serde_json::Value = serde_json::from_str(json).ok()?;
+    let num = |k: &str| {
+        v[k].as_f64()
+            .or_else(|| v[k].as_str().and_then(|s| s.trim().parse().ok()))
+    };
+    let motion = |k: &str| num(k).filter(|n: &f64| *n >= 0.0);
+    let lat = num("latitude")?;
+    let lon = num("longitude")?;
+    let tst = v["time"]
+        .as_str()
+        .and_then(phonekit_domain::parse_iso8601_epoch)
+        .unwrap_or_else(now_epoch);
+    Some(phonekit_domain::LocationFix {
+        lat,
+        lon,
+        time: tst.to_string(),
+        tst_epoch: Some(tst),
+        speed_mps: motion("speed"),
+        course_deg: motion("direction"),
+    })
+}
+
+fn core_location_fix() -> Option<phonekit_domain::LocationFix> {
+    core_json_fix(&run_output("CoreLocationCLI", &["--json"]))
+}
+
+fn ip_location_fix() -> Option<phonekit_domain::LocationFix> {
+    let ip_json = run_output("curl", &["-s", "-m", "8", "https://ipinfo.io/json"]);
+    let v: serde_json::Value = serde_json::from_str(&ip_json).ok()?;
+    let (lat, lon) = v["loc"].as_str()?.split_once(',')?;
+    let tst = now_epoch();
+    Some(phonekit_domain::LocationFix {
+        lat: lat.parse().ok()?,
+        lon: lon.parse().ok()?,
+        time: tst.to_string(),
+        tst_epoch: Some(tst),
+        speed_mps: None,
+        course_deg: None,
+    })
+}
+
+/// The Mac's own location for interactive use: CoreLocation
+/// (accurate, permission-gated, Wi-Fi-assisted on a laptop) first,
+/// city-level IP geolocation as an always-available fallback.
 fn mac_own_location() -> Option<(
     phonekit_domain::LocationFix,
     phonekit_domain::location_record::LocationSource,
 )> {
     use phonekit_domain::location_record::LocationSource;
-    let tst = now_epoch();
-    let fix_of = |lat: f64, lon: f64, speed: Option<f64>, course: Option<f64>| {
-        phonekit_domain::LocationFix {
-            lat,
-            lon,
-            time: tst.to_string(),
-            tst_epoch: Some(tst),
-            speed_mps: speed,
-            course_deg: course,
-        }
-    };
-    // CoreLocationCLI encodes every number as a string
-    // ("latitude":"32.625869"), and uses -1 sentinels for unknown
-    // speed/course. Coordinates must NOT be filtered for sign
-    // (longitude is negative in the western hemisphere); only the
-    // optional motion fields drop their sentinel.
-    let num = |v: &serde_json::Value, k: &str| {
-        v[k].as_f64()
-            .or_else(|| v[k].as_str().and_then(|s| s.trim().parse().ok()))
-    };
-    let motion = |v: &serde_json::Value, k: &str| num(v, k).filter(|n: &f64| *n >= 0.0);
-    let core_json = run_output("CoreLocationCLI", &["--json"]);
-    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&core_json) {
-        if let (Some(lat), Some(lon)) = (num(&v, "latitude"), num(&v, "longitude")) {
-            return Some((
-                fix_of(lat, lon, motion(&v, "speed"), motion(&v, "direction")),
-                LocationSource::CoreLocation,
-            ));
-        }
-    }
-    let ip_json = run_output("curl", &["-s", "-m", "8", "https://ipinfo.io/json"]);
-    let v: serde_json::Value = serde_json::from_str(&ip_json).ok()?;
-    let (lat, lon) = v["loc"].as_str()?.split_once(',')?;
-    Some((
-        fix_of(lat.parse().ok()?, lon.parse().ok()?, None, None),
-        LocationSource::IpGeo,
-    ))
+    core_location_fix()
+        .map(|f| (f, LocationSource::CoreLocation))
+        .or_else(|| ip_location_fix().map(|f| (f, LocationSource::IpGeo)))
 }
 
-/// Records the Mac's location in the canonical store. Returns true
-/// when a new row was inserted.
-fn record_mac_location(store: &phonekit_infra::location_store::LocationStore) -> bool {
+/// CoreLocation fix dropped by the `com.phonekit.mac-corelocation`
+/// LaunchAgent (`mac-corelocation.json`). TCC attributes location to
+/// the nearest responsible process: when phonekit-mac spawns the helper
+/// the request is denied, but when launchd runs the helper directly it
+/// succeeds (verified 2026-12-14). Only fresh fixes (<= 15 min) count.
+fn dropped_core_location_fix() -> Option<phonekit_domain::LocationFix> {
+    let text = std::fs::read_to_string(ingest_dir().join("mac-corelocation.json")).ok()?;
+    let fix = core_json_fix(&text)?;
+    let tst = fix.tst_epoch?;
+    if now_epoch().saturating_sub(tst) > 900 {
+        return None;
+    }
+    Some(fix)
+}
+
+fn record_fix(
+    store: &phonekit_infra::location_store::LocationStore,
+    fix: &phonekit_domain::LocationFix,
+    source: phonekit_domain::location_record::LocationSource,
+) -> bool {
     use phonekit_domain::location_record::LocationRecord;
-    let Some((fix, source)) = mac_own_location() else {
-        return false;
-    };
-    let Some(rec) = LocationRecord::from_fix(&fix, source, &mac_device_name()) else {
+    let Some(rec) = LocationRecord::from_fix(fix, source, &mac_device_name()) else {
         return false;
     };
     store.insert(&rec, true).unwrap_or(false)
+}
+
+/// Background tracker: CoreLocation only (from the drop file), no IP
+/// fallback. City-level ipgeo rows are useless as a track and excluded
+/// from trips anyway; storing them just polluted history.
+fn record_mac_location(store: &phonekit_infra::location_store::LocationStore) -> bool {
+    match dropped_core_location_fix() {
+        Some(fix) => record_fix(
+            store,
+            &fix,
+            phonekit_domain::location_record::LocationSource::CoreLocation,
+        ),
+        None => false,
+    }
 }
 
 fn locate() -> bool {
@@ -722,7 +761,7 @@ fn locate() -> bool {
     };
     match mac_own_location() {
         Some((fix, source)) => {
-            let inserted = record_mac_location(&store);
+            let inserted = record_fix(&store, &fix, source);
             println!(
                 "{} source={} {}",
                 phonekit_domain::render_location_json(&fix),

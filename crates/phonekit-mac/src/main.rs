@@ -45,6 +45,30 @@ fn tailscale_socket() -> PathBuf {
     home().join(".tailscale/tailscaled.sock")
 }
 
+/// Base URL for the phone page plus whether it is the direct tailnet path.
+/// Tailscale first: the phone binds its page on its tailnet IP, so the
+/// local SSH tunnel (custom backup) is only used when that listener is
+/// down.
+fn phone_page_base() -> (String, bool) {
+    let direct = format!("http://{}:8399", phone_ip());
+    let health = run_output(
+        "curl",
+        &[
+            "-s",
+            "-m",
+            "3",
+            "--proxy",
+            "socks5h://localhost:1055",
+            &format!("{direct}/healthz"),
+        ],
+    );
+    if health.trim() == "ok" {
+        (direct, true)
+    } else {
+        ("http://127.0.0.1:8399".to_string(), false)
+    }
+}
+
 fn phone_ip() -> String {
     let v = conf_value("phone_ip");
     if v.is_empty() {
@@ -97,20 +121,26 @@ fn doctor() -> bool {
             )
         }
     }
-    let sup = !run_output("pgrep", &["-f", "tailscale/tunnel.sh"])
-        .trim()
-        .is_empty()
-        || !run_output("pgrep", &["-f", "phonekit-mac tunnel"])
+    // Tailscale direct path first; the SSH tunnel is only judged when
+    // the direct path is down (it is the backup, not the default).
+    let (phone_base, direct_ok) = phone_page_base();
+    all &= check("phone page (tailscale direct)", direct_ok, &phone_base);
+    if !direct_ok {
+        let sup = !run_output("pgrep", &["-f", "tailscale/tunnel.sh"])
             .trim()
-            .is_empty();
-    all &= check("tunnel supervisor", sup, "phonekit-mac tunnel");
-    let listener = "127.0.0.1:8399"
-        .to_socket_addrs()
-        .ok()
-        .and_then(|mut a| a.next())
-        .map(|addr| TcpStream::connect_timeout(&addr, Duration::from_secs(2)).is_ok())
-        .unwrap_or(false);
-    all &= check("tunnel listener :8399", listener, "localhost:8399");
+            .is_empty()
+            || !run_output("pgrep", &["-f", "phonekit-mac tunnel"])
+                .trim()
+                .is_empty();
+        all &= check("tunnel supervisor (backup)", sup, "phonekit-mac tunnel");
+        let listener = "127.0.0.1:8399"
+            .to_socket_addrs()
+            .ok()
+            .and_then(|mut a| a.next())
+            .map(|addr| TcpStream::connect_timeout(&addr, Duration::from_secs(2)).is_ok())
+            .unwrap_or(false);
+        all &= check("tunnel listener :8399 (backup)", listener, "localhost:8399");
+    }
     let ingest_up = "127.0.0.1:8401"
         .to_socket_addrs()
         .ok()
@@ -122,11 +152,11 @@ fn doctor() -> bool {
         ingest_up,
         "localhost:8401",
     );
-    let health = run_output("curl", &["-s", "-m", "5", "http://127.0.0.1:8399/healthz"]);
-    all &= check("page via tunnel", health.trim() == "ok", "GET /healthz");
+    let health = run_output("curl", &["-s", "-m", "5", &format!("{phone_base}/healthz")]);
+    all &= check("phone page healthz", health.trim() == "ok", &phone_base);
     let status_raw = run_output(
         "curl",
-        &["-s", "-m", "5", "http://127.0.0.1:8399/status.json"],
+        &["-s", "-m", "5", &format!("{phone_base}/status.json")],
     );
     let status_val: Option<serde_json::Value> = serde_json::from_str(&status_raw).ok();
     let device = status_val
@@ -277,10 +307,8 @@ fn pregen() -> bool {
 }
 
 fn status() -> bool {
-    let raw = run_output(
-        "curl",
-        &["-s", "-m", "10", "http://127.0.0.1:8399/status.json"],
-    );
+    let (base, _) = phone_page_base();
+    let raw = run_output("curl", &["-s", "-m", "10", &format!("{base}/status.json")]);
     match serde_json::from_str::<serde_json::Value>(&raw) {
         Ok(v) => {
             println!("{}", serde_json::to_string_pretty(&v).unwrap_or(raw));
@@ -296,6 +324,12 @@ fn status() -> bool {
 fn tunnel() -> ! {
     let ssh_config = home().join(".tailscale/config/ssh-phone-config");
     loop {
+        // Tailscale first: while the phone's page is reachable directly
+        // over the tailnet, the SSH tunnel is not started at all.
+        if phone_page_base().1 {
+            std::thread::sleep(Duration::from_secs(30));
+            continue;
+        }
         let phone_ip = conf_value("phone_ip");
         let phone_port = conf_value("phone_port");
         let spec = format!(
@@ -414,10 +448,8 @@ fn gates() -> bool {
 
 fn smoke() -> bool {
     let mut ok = doctor();
-    let raw = run_output(
-        "curl",
-        &["-s", "-m", "15", "http://127.0.0.1:8399/status.json"],
-    );
+    let (base, _) = phone_page_base();
+    let raw = run_output("curl", &["-s", "-m", "15", &format!("{base}/status.json")]);
     match serde_json::from_str::<serde_json::Value>(&raw) {
         Ok(v) => println!(
             "status: {} battery={} driven_today={}",
@@ -436,7 +468,7 @@ fn smoke() -> bool {
             ok = false;
         }
     }
-    let map = run_output("curl", &["-s", "-m", "10", "http://127.0.0.1:8399/map"]);
+    let map = run_output("curl", &["-s", "-m", "10", &format!("{base}/map")]);
     ok &= check(
         "interactive map page",
         map.contains("Recenter on phone"),
@@ -472,7 +504,8 @@ fn map_provider() -> String {
 fn swiftbar() -> bool {
     let bin = home().join(".local/bin/phonekit-mac");
     let bin_s = bin.display().to_string();
-    let health = run_output("curl", &["-s", "-m", "3", "http://127.0.0.1:8399/healthz"]);
+    let (base, _) = phone_page_base();
+    let health = run_output("curl", &["-s", "-m", "3", &format!("{base}/healthz")]);
     if health.trim() != "ok" {
         println!("🔴 phone");
         println!("---");
@@ -484,10 +517,7 @@ fn swiftbar() -> bool {
         );
         return false;
     }
-    let batt_raw = run_output(
-        "curl",
-        &["-s", "-m", "3", "http://127.0.0.1:8399/hook/battery"],
-    );
+    let batt_raw = run_output("curl", &["-s", "-m", "3", &format!("{base}/hook/battery")]);
     let batt: serde_json::Value =
         serde_json::from_str(&batt_raw).unwrap_or(serde_json::Value::Null);
     let pct = batt["percentage"]
@@ -495,10 +525,7 @@ fn swiftbar() -> bool {
         .map(|n| n.to_string())
         .unwrap_or_else(|| "?".to_string());
     let status = batt["status"].as_str().unwrap_or("?");
-    let loc_raw = run_output(
-        "curl",
-        &["-s", "-m", "3", "http://127.0.0.1:8399/location.json"],
-    );
+    let loc_raw = run_output("curl", &["-s", "-m", "3", &format!("{base}/location.json")]);
     let loc_val: Option<serde_json::Value> = serde_json::from_str(&loc_raw).ok();
     let loc_age = loc_val
         .as_ref()
@@ -805,9 +832,10 @@ fn mirror_report() -> phonekit_domain::StatusReport {
     let driving_label = location
         .as_ref()
         .and_then(|f| phonekit_domain::driving_label(f, location_age_secs));
+    let (phone_base, _) = phone_page_base();
     let tunnel_status = run_output(
         "curl",
-        &["-s", "-m", "2", "http://127.0.0.1:8399/status.json"],
+        &["-s", "-m", "2", &format!("{phone_base}/status.json")],
     );
     let device_name = serde_json::from_str::<serde_json::Value>(&tunnel_status)
         .ok()

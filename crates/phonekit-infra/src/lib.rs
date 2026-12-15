@@ -270,6 +270,15 @@ pub fn extract_exif(path: &Path) -> phonekit_domain::ExifInfo {
     info
 }
 
+/// Port adapter for `phonekit_domain::ExifExtractor`.
+pub struct KamadakExifExtractor;
+
+impl phonekit_domain::ExifExtractor for KamadakExifExtractor {
+    fn extract(&self, path: &Path) -> phonekit_domain::ExifInfo {
+        extract_exif(path)
+    }
+}
+
 pub fn net_addrs() -> Vec<(String, String)> {
     // `ip` needs netlink (SELinux-denied for apps); ifconfig works.
     let Ok(output) = Command::new("ifconfig").output() else {

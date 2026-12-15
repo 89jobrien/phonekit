@@ -18,6 +18,8 @@ pub mod ports;
 pub mod render;
 pub mod services;
 
+pub use ports::ExifExtractor;
+
 #[cfg(kani)]
 mod kani_proofs;
 

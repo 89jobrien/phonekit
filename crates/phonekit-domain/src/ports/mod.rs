@@ -19,9 +19,6 @@
 //!   unlocks unit tests for watch/index/gallery without a real DCIM.
 //!   Contract: recursive path -> (size, modified); unreadable entries
 //!   skipped, never panics.
-//! - ExifExtractor: `extract(path) -> ExifInfo`. Replaces infra
-//!   `extract_exif`; unlocks rename/index planning tests with fake
-//!   EXIF data instead of real JPEGs.
 //! - LocationHistory: `latest() -> Option<LocationFix>`,
 //!   `history() -> Vec<LocationFix>`, `append(&LocationFix)`.
 //!   Replaces infra `latest_location`/`load_history` and the
@@ -42,7 +39,12 @@
 //! pub trait DirectoryScanner {
 //!     fn scan(&self, root: &Path) -> Snapshot;
 //! }
-//! pub trait ExifExtractor {
-//!     fn extract(&self, path: &Path) -> ExifInfo;
-//! }
 //! ```
+
+use crate::ExifInfo;
+use std::path::Path;
+
+/// Reads image metadata. Adapter: `phonekit_infra::KamadakExifExtractor`.
+pub trait ExifExtractor {
+    fn extract(&self, path: &Path) -> ExifInfo;
+}

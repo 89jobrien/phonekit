@@ -1,21 +1,18 @@
 // Composition root: this file wires domain services to infra adapters and
 // dispatches CLI commands. It must not grow business rules.
-// TODO(solid/composition-root): move the use-case logic below into
-// phonekit-domain services and leave only wiring + dispatch here:
-// - run_watch: hourly battery/netinfo logging, alert emission,
-//   post-sync EXIF indexing orchestration (main.rs run_watch body)
-// - run_dedupe: DCIM-only quarantine policy (filter to dcim prefix,
-//   keeper-per-hash) -> domain DedupeService
-// - run_rename_photos: taken-names construction + collision planning
-//   -> domain PhotoRenamer
-// - run_index_photos / index_changed_files: -> domain service over
-//   DirectoryScanner + ExifExtractor ports (see phonekit-domain ports/)
+// TODO(solid/composition-root): remaining use-case logic moves to
+// phonekit-domain services (see services/mod.rs): OwnTracksIngest and
+// SettingsUpdate from the HTTP handler, StatusAssembler from
+// gather_status. Watch-loop mechanics (sleep/print/append) stay here by
+// design.
 use domain::{
-    battery_alert, battery_line, dedupe_groups, format_battery_line, format_dedupe_report,
-    format_index_line, format_netinfo_line, format_storage_report, is_image_path,
-    quarantine_candidates, rename_target, render_status_text, run_once, BatteryProbe, WatchState,
+    battery_line, dedupe_groups, format_battery_line, format_dedupe_report, format_netinfo_line,
+    format_storage_report, render_status_text, run_once, WatchState,
 };
 use phonekit_domain as domain;
+use phonekit_domain::services::{
+    battery_poll, dedupe_quarantine_candidates, format_index_entries, plan_renames,
+};
 use phonekit_infra as infra;
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
@@ -44,18 +41,16 @@ fn quiet_period() -> Duration {
 }
 
 fn index_changed_files(dcim: &std::path::Path, changed: &[PathBuf]) {
-    for file in changed {
-        if !is_image_path(file) {
-            continue;
-        }
-        let info = infra::extract_exif(file);
-        let size = std::fs::metadata(file).map(|m| m.len()).unwrap_or(0);
-        let rel = file
-            .strip_prefix(dcim)
-            .unwrap_or(file)
-            .display()
-            .to_string();
-        let line = format_index_line(&rel, size, &info);
+    let entries: Vec<(PathBuf, u64)> = changed
+        .iter()
+        .map(|file| {
+            (
+                file.to_path_buf(),
+                std::fs::metadata(file).map(|m| m.len()).unwrap_or(0),
+            )
+        })
+        .collect();
+    for line in format_index_entries(dcim, &entries, &infra::KamadakExifExtractor) {
         let _ = infra::append_line(&infra::home().join("photo-index.jsonl"), &line);
     }
 }
@@ -99,21 +94,19 @@ fn run_watch() -> Result<(), domain::PhonekitError> {
         if last_battery_log.elapsed() >= Duration::from_secs(3600) {
             let ts = infra::timestamp().unwrap_or_default();
             let mut skip_logs = false;
-            match infra::TermuxBatteryProbe.read() {
-                Ok(reading) => {
-                    let line = format_battery_line(&reading, &ts);
-                    skip_logs = domain::duty_skip_logs(&reading);
+            match battery_poll(&infra::TermuxBatteryProbe, prev_battery.as_ref()) {
+                Ok(poll) => {
+                    let line = format_battery_line(&poll.reading, &ts);
+                    skip_logs = poll.skip_logs;
                     if !skip_logs {
                         let _ = infra::append_line(&battery_log_path(), &line);
                     }
                     println!("{line}");
-                    if let Some(prev) = &prev_battery {
-                        if let Some(kind) = battery_alert(prev, &reading) {
-                            let _ = infra::write_alert(kind, &line);
-                            println!("alert {kind}: {line}");
-                        }
+                    if let Some(kind) = poll.alert {
+                        let _ = infra::write_alert(kind, &line);
+                        println!("alert {kind}: {line}");
                     }
-                    prev_battery = Some(reading);
+                    prev_battery = Some(poll.reading);
                 }
                 Err(e) => eprintln!("battery log failed: {e}"),
             }
@@ -157,21 +150,16 @@ fn run_watch() -> Result<(), domain::PhonekitError> {
 fn run_index_photos() -> Result<(), domain::PhonekitError> {
     let dcim = infra::dcim_dir();
     let snap = infra::scan(&dcim);
-    let mut paths: Vec<_> = snap.keys().filter(|p| is_image_path(p)).collect();
-    paths.sort();
-    let mut count = 0;
-    for path in &paths {
-        let info = infra::extract_exif(path);
-        let rel = path
-            .strip_prefix(&dcim)
-            .unwrap_or(path)
-            .display()
-            .to_string();
-        let line = format_index_line(&rel, snap[*path].0, &info);
-        infra::append_line(&infra::home().join("photo-index.jsonl"), &line)?;
-        count += 1;
+    let mut entries: Vec<(PathBuf, u64)> = snap
+        .iter()
+        .map(|(path, (size, _))| (path.to_path_buf(), *size))
+        .collect();
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    let lines = format_index_entries(&dcim, &entries, &infra::KamadakExifExtractor);
+    for line in &lines {
+        infra::append_line(&infra::home().join("photo-index.jsonl"), line)?;
     }
-    println!("indexed {count} image(s) -> ~/photo-index.jsonl");
+    println!("indexed {} image(s) -> ~/photo-index.jsonl", lines.len());
     Ok(())
 }
 
@@ -211,20 +199,7 @@ fn run_dedupe(args: &[String]) -> Result<(), domain::PhonekitError> {
     if args.iter().any(|a| a == "--quarantine") {
         // Only DCIM duplicates are moved; one keeper per hash stays put.
         let dcim_prefix = format!("{}/", infra::dcim_dir().display());
-        let dcim_groups: Vec<(String, Vec<String>)> = groups
-            .iter()
-            .map(|(h, ps)| {
-                (
-                    h.clone(),
-                    ps.iter()
-                        .filter(|p| p.starts_with(&dcim_prefix))
-                        .cloned()
-                        .collect::<Vec<String>>(),
-                )
-            })
-            .filter(|(_, ps)| ps.len() > 1)
-            .collect();
-        let candidates = quarantine_candidates(&dcim_groups);
+        let candidates = dedupe_quarantine_candidates(&groups, &dcim_prefix);
         if candidates.is_empty() {
             println!("no DCIM duplicates to quarantine");
             return Ok(());
@@ -246,48 +221,12 @@ fn run_rename_photos(args: &[String]) -> Result<(), domain::PhonekitError> {
     let apply = args.iter().any(|a| a == "--apply");
     let dcim = infra::dcim_dir();
     let snap = infra::scan(&dcim);
-    let mut paths: Vec<_> = snap.keys().filter(|p| is_image_path(p)).collect();
-    paths.sort();
-    let mut taken: std::collections::HashMap<PathBuf, std::collections::HashSet<String>> =
-        std::collections::HashMap::new();
-    for p in snap.keys() {
-        if let (Some(parent), Some(name)) = (p.parent(), p.file_name()) {
-            taken
-                .entry(parent.to_path_buf())
-                .or_default()
-                .insert(name.to_string_lossy().to_string());
-        }
-    }
-    let mut planned = 0;
-    let mut skipped = 0;
-    for path in &paths {
-        let info = infra::extract_exif(path);
-        let Some(dt) = &info.datetime_original else {
-            skipped += 1;
-            continue;
-        };
-        let parent = path.parent().unwrap_or(&dcim).to_path_buf();
-        let current = path
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_default();
-        let ext = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_string();
-        let dir_taken = taken.entry(parent.clone()).or_default();
-        dir_taken.remove(&current);
-        let target = rename_target(dt, &ext, dir_taken);
-        if target == current {
-            continue;
-        }
-        let dest = parent.join(&target);
-        println!("{} -> {}", path.display(), dest.display());
-        planned += 1;
+    let plan = plan_renames(&snap, &dcim, &infra::KamadakExifExtractor);
+    for (from, to) in &plan.renames {
+        println!("{} -> {}", from.display(), to.display());
         if apply {
-            std::fs::rename(path, &dest).map_err(|e| {
-                domain::PhonekitError::Io(format!("rename {}: {e}", path.display()))
+            std::fs::rename(from, to).map_err(|e| {
+                domain::PhonekitError::Io(format!("rename {}: {e}", from.display()))
             })?;
         }
     }
@@ -296,7 +235,11 @@ fn run_rename_photos(args: &[String]) -> Result<(), domain::PhonekitError> {
     } else {
         "planned (dry run)"
     };
-    println!("{planned} rename(s) {mode}, {skipped} skipped (no EXIF date)");
+    println!(
+        "{} rename(s) {mode}, {} skipped (no EXIF date)",
+        plan.renames.len(),
+        plan.skipped_no_exif
+    );
     Ok(())
 }
 

@@ -4,27 +4,13 @@
 //! module split): `BatteryProbe`, `PhotoSync` — single-method,
 //! intent-named, implemented by phonekit-infra adapters.
 //!
-//! TODO(solid/ports): one candidate left. Add it only where a second
-//! implementation or a test double is actually needed — this is a
-//! single-implementation Termux daemon, so a trait per infra free
-//! function would be premature abstraction (joe-conventions:
-//! duplication over speculative abstraction).
-//!
-//! - ConfigStore: `load() -> PhonekitConfig`, `save(&PhonekitConfig)`.
-//!   Replaces infra free functions `read_config`/`write_config` and
-//!   their 59 call-site re-reads of disk/env. Also the seam that makes
-//!   TOML parse failures visible instead of silently falling back
-//!   (see phonekit-infra config_store stub and issue #6).
-//!
-//! ```ignore
-//! pub trait ConfigStore {
-//!     fn load(&self) -> Result<PhonekitConfig, PhonekitError>;
-//!     fn save(&self, cfg: &PhonekitConfig) -> Result<(), PhonekitError>;
-//! }
-//! ```
+//! Add ports only where a second implementation or a test double is
+//! actually needed: this is a single-implementation Termux daemon, so
+//! a trait per infra free function would be premature abstraction
+//! (joe-conventions: duplication over speculative abstraction).
 
 use crate::services::StatusSnapshot;
-use crate::{ExifInfo, LocationFix, PhonekitError, Snapshot};
+use crate::{ExifInfo, LocationFix, PhonekitConfig, PhonekitError, Snapshot};
 use std::path::Path;
 
 /// Reads image metadata. Adapter: `phonekit_infra::KamadakExifExtractor`.
@@ -52,4 +38,13 @@ pub trait DirectoryScanner {
 /// Adapter: `phonekit_infra::TermuxStatusSource`.
 pub trait StatusSource {
     fn snapshot(&self) -> StatusSnapshot;
+}
+
+/// Loads and saves the phone config. Adapter:
+/// `phonekit_infra::FileConfigStore`. Contract: a missing file is
+/// `Ok(default)`; a file that exists but does not parse is `Err` (never
+/// silently conflated).
+pub trait ConfigStore {
+    fn load(&self) -> Result<PhonekitConfig, PhonekitError>;
+    fn save(&self, cfg: &PhonekitConfig) -> Result<(), PhonekitError>;
 }

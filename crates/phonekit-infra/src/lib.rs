@@ -462,93 +462,27 @@ fn thumb_cache_files() -> usize {
         .unwrap_or(0)
 }
 
-#[derive(serde::Deserialize, Default)]
-struct TomlGeofence {
-    lat: Option<f64>,
-    lon: Option<f64>,
-    radius_m: Option<u64>,
+fn default_config_store() -> config_store::FileConfigStore {
+    config_store::FileConfigStore::new(home().join(".phonekit.toml"), home().join(".phonekit.conf"))
 }
 
-#[derive(serde::Deserialize, Default)]
-struct TomlConfig {
-    device_name: Option<String>,
-    watch_quiet_secs: Option<u64>,
-    tile_fetch_enabled: Option<bool>,
-    mac_host: Option<String>,
-    mac_key: Option<String>,
-    mac_backup_dir: Option<String>,
-    serve_addr: Option<String>,
-    geofence: Option<TomlGeofence>,
-}
-
-fn parse_toml_config(text: &str) -> Option<phonekit_domain::PhonekitConfig> {
-    let parsed: TomlConfig = toml::from_str(text).ok()?;
-    let geo = parsed.geofence.unwrap_or_default();
-    Some(phonekit_domain::PhonekitConfig {
-        device_name: parsed.device_name,
-        watch_quiet_secs: parsed.watch_quiet_secs,
-        tile_fetch_enabled: parsed.tile_fetch_enabled.unwrap_or(true),
-        mac_host: parsed.mac_host,
-        mac_key: parsed.mac_key,
-        mac_backup_dir: parsed.mac_backup_dir,
-        serve_addr: parsed.serve_addr,
-        geofence_lat: geo.lat,
-        geofence_lon: geo.lon,
-        geofence_radius_m: geo.radius_m,
-    })
-}
-
+/// Loads config through the `ConfigStore` adapter. A broken TOML file
+/// is logged and treated as defaults instead of silently falling back
+/// to the legacy file.
 pub fn read_config() -> phonekit_domain::PhonekitConfig {
-    // TOML is canonical; legacy key=value .phonekit.conf is the fallback.
-    if let Ok(text) = std::fs::read_to_string(home().join(".phonekit.toml")) {
-        if let Some(cfg) = parse_toml_config(&text) {
-            return cfg;
+    use phonekit_domain::ConfigStore as _;
+    match default_config_store().load() {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            eprintln!("config: {e}; using defaults");
+            phonekit_domain::PhonekitConfig::default()
         }
     }
-    match std::fs::read_to_string(home().join(".phonekit.conf")) {
-        Ok(text) => phonekit_domain::parse_config(&text),
-        Err(_) => phonekit_domain::PhonekitConfig::default(),
-    }
-}
-
-fn toml_escape(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
 pub fn write_config(cfg: &phonekit_domain::PhonekitConfig) -> Result<(), PhonekitError> {
-    let mut out = String::from(
-        "# phonekit config — edits take effect on next page load, no restart needed.\n",
-    );
-    if let Some(name) = &cfg.device_name {
-        out.push_str(&format!("device_name = \"{}\"\n", toml_escape(name)));
-    }
-    if let Some(q) = cfg.watch_quiet_secs {
-        out.push_str(&format!("watch_quiet_secs = {q}\n"));
-    }
-    out.push_str(&format!(
-        "tile_fetch_enabled = {}\n",
-        cfg.tile_fetch_enabled
-    ));
-    if let Some(v) = &cfg.mac_host {
-        out.push_str(&format!("mac_host = \"{}\"\n", toml_escape(v)));
-    }
-    if let Some(v) = &cfg.mac_key {
-        out.push_str(&format!("mac_key = \"{}\"\n", toml_escape(v)));
-    }
-    if let Some(v) = &cfg.mac_backup_dir {
-        out.push_str(&format!("mac_backup_dir = \"{}\"\n", toml_escape(v)));
-    }
-    if let Some(v) = &cfg.serve_addr {
-        out.push_str(&format!("serve_addr = \"{}\"\n", toml_escape(v)));
-    }
-    if let (Some(lat), Some(lon)) = (cfg.geofence_lat, cfg.geofence_lon) {
-        out.push_str(&format!("\n[geofence]\nlat = {lat}\nlon = {lon}\n"));
-        if let Some(r) = cfg.geofence_radius_m {
-            out.push_str(&format!("radius_m = {r}\n"));
-        }
-    }
-    std::fs::write(home().join(".phonekit.toml"), out)
-        .map_err(|e| PhonekitError::Io(format!("write config: {e}")))
+    use phonekit_domain::ConfigStore as _;
+    default_config_store().save(cfg)
 }
 
 fn device_name() -> String {
@@ -1623,25 +1557,5 @@ fn handle_stream(mut stream: std::net::TcpStream) {
         } else {
             respond(&mut stream, 404, "Not Found", "text/plain", "not found");
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn toml_config_parsing() {
-        let cfg = parse_toml_config(
-            "device_name = \"Bob's Phone\"\nwatch_quiet_secs = 30\ntile_fetch_enabled = false\nmac_host = \"u@h\"\n\n[geofence]\nlat = 34.5\nlon = -79.3\nradius_m = 800\n",
-        )
-        .unwrap();
-        assert_eq!(cfg.device_name.as_deref(), Some("Bob's Phone"));
-        assert_eq!(cfg.watch_quiet_secs, Some(30));
-        assert!(!cfg.tile_fetch_enabled);
-        assert_eq!(cfg.mac_host.as_deref(), Some("u@h"));
-        assert_eq!(cfg.geofence_lat, Some(34.5));
-        assert_eq!(cfg.geofence_radius_m, Some(800));
-        assert!(parse_toml_config("not = [valid").is_none());
     }
 }

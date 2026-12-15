@@ -8,6 +8,7 @@ use std::process::{Command, Stdio};
 use std::time::SystemTime;
 
 const DEFAULT_MAC_HOST: &str = "user@mac.example";
+
 fn mac_host() -> String {
     read_config()
         .mac_host
@@ -24,10 +25,41 @@ fn photo_dest() -> String {
     format!("{}/phone-backup-files/", mac_backup_dir())
 }
 
-pub struct RsyncPhotoSync;
+/// Photo sync target with constructor-injected configuration.
+pub struct RsyncPhotoSync {
+    mac_host: String,
+    mac_key: String,
+    dest: String,
+}
+
+impl RsyncPhotoSync {
+    pub fn new(mac_host: String, mac_key: String, dest: String) -> Self {
+        RsyncPhotoSync {
+            mac_host,
+            mac_key,
+            dest,
+        }
+    }
+
+    /// Builds the target from the current config once; the composition
+    /// root calls this instead of letting `sync()` re-read files.
+    pub fn from_config() -> Self {
+        RsyncPhotoSync::new(mac_host(), mac_key(), photo_dest())
+    }
+}
 
 /// rsync `files` (relative to `root`) to `dest` on the Mac over tailnet SSH.
 pub fn rsync_to_mac(root: &Path, files: &[PathBuf], dest: &str) -> Result<(), PhonekitError> {
+    rsync_to(root, files, &mac_host(), &mac_key(), dest)
+}
+
+fn rsync_to(
+    root: &Path,
+    files: &[PathBuf],
+    host: &str,
+    key: &str,
+    dest: &str,
+) -> Result<(), PhonekitError> {
     let mut list = String::new();
     for f in files {
         let rel = f.strip_prefix(root).unwrap_or(f);
@@ -39,9 +71,9 @@ pub fn rsync_to_mac(root: &Path, files: &[PathBuf], dest: &str) -> Result<(), Ph
             "-a",
             "--files-from=-",
             "-e",
-            &format!("ssh -i {} -o IdentitiesOnly=yes", mac_key()),
+            &format!("ssh -i {key} -o IdentitiesOnly=yes"),
             &source,
-            &format!("{}:{dest}", mac_host()),
+            &format!("{host}:{dest}"),
         ])
         .stdin(Stdio::piped())
         .stdout(Stdio::inherit())
@@ -65,7 +97,7 @@ pub fn rsync_to_mac(root: &Path, files: &[PathBuf], dest: &str) -> Result<(), Ph
 
 impl PhotoSync for RsyncPhotoSync {
     fn sync(&self, root: &Path, files: &[PathBuf]) -> Result<(), PhonekitError> {
-        rsync_to_mac(root, files, &photo_dest())
+        rsync_to(root, files, &self.mac_host, &self.mac_key, &self.dest)
     }
 }
 
@@ -81,7 +113,7 @@ pub fn sync_all_now() -> Result<usize, PhonekitError> {
     let files = phonekit_domain::newer_than(&snap, cutoff);
     let count = files.len();
     if count > 0 {
-        RsyncPhotoSync.sync(&dcim, &files)?;
+        RsyncPhotoSync::from_config().sync(&dcim, &files)?;
     }
     std::fs::write(&marker, "")
         .map_err(|e| PhonekitError::Io(format!("write sync marker: {e}")))?;

@@ -101,6 +101,7 @@ pub(crate) fn load_history_from(root: &Path) -> Vec<phonekit_domain::LocationFix
 
 /// Port adapter for `phonekit_domain::LocationHistory` over the
 /// OwnTracks JSONL history under `home`.
+#[derive(Clone)]
 pub struct FileLocationHistory {
     home: PathBuf,
 }

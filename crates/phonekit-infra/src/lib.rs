@@ -50,7 +50,7 @@ pub use status::{gather_status, TermuxStatusSource};
 pub use termux::{clipboard_get, clipboard_set, poll_termux_location, TermuxBatteryProbe};
 
 // Cross-module internals: not part of the public API.
-pub(crate) use config_store::device_name;
+pub(crate) use config_store::{default_config_store, device_name};
 pub(crate) use fs::{append_audit, audit_tail, list_relative_files, read_tail_text};
 pub(crate) use location::{fix_from_owntracks_value, load_history_from};
 pub(crate) use ops::mac_backup_dir;

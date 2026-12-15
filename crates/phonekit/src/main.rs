@@ -56,7 +56,7 @@ fn index_changed_files(dcim: &std::path::Path, changed: &[PathBuf]) {
 
 fn run_watch() -> Result<(), domain::PhonekitError> {
     let dcim = infra::dcim_dir();
-    let sync = infra::RsyncPhotoSync;
+    let sync = infra::RsyncPhotoSync::from_config();
     let mut state = WatchState::new(quiet_period());
     state.prime(infra::FilesystemScanner.scan(&dcim));
     println!("watching {} (quiet {:?})", dcim.display(), quiet_period());

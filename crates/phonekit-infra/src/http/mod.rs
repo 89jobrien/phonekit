@@ -1,9 +1,12 @@
 //! HTTP driving adapter: request parsing + routing + responses.
 
 use crate::*;
-use phonekit_domain::{BatteryProbe, PhonekitError};
+use phonekit_domain::{BatteryProbe, ConfigStore, PhonekitError};
 use std::io::Write;
+use std::path::PathBuf;
 use std::time::SystemTime;
+
+const DEFAULT_SERVE_ADDR: &str = "127.0.0.1:8399";
 
 fn serve_addr() -> String {
     read_config()
@@ -11,7 +14,47 @@ fn serve_addr() -> String {
         .unwrap_or_else(|| DEFAULT_SERVE_ADDR.to_string())
 }
 
-const DEFAULT_SERVE_ADDR: &str = "127.0.0.1:8399";
+/// HTTP adapter with constructor-injected dependencies. The composition
+/// root (`serve` below) builds the default one.
+pub struct HttpServer {
+    config: config_store::FileConfigStore,
+    history: FileLocationHistory,
+    status: TermuxStatusSource,
+    battery: TermuxBatteryProbe,
+    addr: String,
+    home: PathBuf,
+}
+
+impl HttpServer {
+    pub fn new(
+        config: config_store::FileConfigStore,
+        history: FileLocationHistory,
+        status: TermuxStatusSource,
+        battery: TermuxBatteryProbe,
+        addr: String,
+        home: PathBuf,
+    ) -> Self {
+        HttpServer {
+            config,
+            history,
+            status,
+            battery,
+            addr,
+            home,
+        }
+    }
+
+    /// Config through the injected store; a broken file is logged and
+    /// treated as defaults (same as the retained `read_config` wrapper).
+    fn config(&self) -> phonekit_domain::PhonekitConfig {
+        self.config.load_or_default()
+    }
+
+    fn status_report(&self) -> phonekit_domain::StatusReport {
+        use phonekit_domain::StatusSource as _;
+        phonekit_domain::services::assemble_status(self.status.snapshot())
+    }
+}
 
 fn render_note(rel: &str) -> Option<String> {
     let root = notes_dir();
@@ -109,19 +152,35 @@ fn respond_bytes(
 }
 
 pub fn serve() -> Result<(), PhonekitError> {
-    let addr = serve_addr();
-    let listener = std::net::TcpListener::bind(&addr)
-        .map_err(|e| PhonekitError::Io(format!("bind {addr}: {e}")))?;
-    println!("serving http://{addr}/");
-    for stream in listener.incoming() {
-        let Ok(stream) = stream else {
-            continue;
-        };
-        // Thread per connection: thumbnail decodes must run in parallel,
-        // not serialize behind each other (gallery was ~1 photo/5-10s).
-        std::thread::spawn(move || handle_stream(stream));
+    HttpServer::new(
+        default_config_store(),
+        FileLocationHistory::new(home()),
+        TermuxStatusSource::new(home()),
+        TermuxBatteryProbe,
+        serve_addr(),
+        home(),
+    )
+    .serve()
+}
+
+impl HttpServer {
+    pub fn serve(&self) -> Result<(), PhonekitError> {
+        let listener = std::net::TcpListener::bind(&self.addr)
+            .map_err(|e| PhonekitError::Io(format!("bind {}: {e}", self.addr)))?;
+        println!("serving http://{}/", self.addr);
+        std::thread::scope(|scope| {
+            for stream in listener.incoming() {
+                let Ok(stream) = stream else {
+                    continue;
+                };
+                // Thread per connection: thumbnail decodes must run in
+                // parallel, not serialize behind each other (gallery was
+                // ~1 photo/5-10s).
+                scope.spawn(move || self.handle_stream(stream));
+            }
+        });
+        Ok(())
     }
-    Ok(())
 }
 
 /// Reads one HTTP request, looping until the Content-Length body
@@ -165,117 +224,288 @@ fn read_http_request(stream: &mut std::net::TcpStream) -> String {
     String::from_utf8_lossy(&buf).to_string()
 }
 
-fn handle_stream(mut stream: std::net::TcpStream) {
-    {
-        let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(2)));
-        let request = read_http_request(&mut stream);
-        let method = request
-            .split_whitespace()
-            .next()
-            .unwrap_or("GET")
-            .to_string();
-        let path = request
-            .split_whitespace()
-            .nth(1)
-            .unwrap_or("/")
-            .split('?')
-            .next()
-            .unwrap_or("/")
-            .to_string();
-        let body = request.split("\r\n\r\n").nth(1).unwrap_or("").to_string();
-        if path == "/healthz" {
-            respond(&mut stream, 200, "OK", "text/plain", "ok");
-        } else if path == "/owntracks" {
-            if method == "POST" {
-                // Stale-replay guard: OwnTracks re-publishes its retained
-                // cached fix verbatim (same tst) when Android serves it
-                // from cache — on 2026-12-12 it did so every 2 minutes for
-                // 16h while the phone drove elsewhere, freezing the status
-                // page coords. Never let such a POST rewind
-                // owntracks-last.json or re-enter history; accept with 200
-                // so the app does not queue and retry-storm. Unparseable
-                // or empty bodies (fragmented POSTs) never touch the
-                // stored fix — writing them would truncate it.
-                let incoming = serde_json::from_str::<serde_json::Value>(&body)
-                    .ok()
-                    .and_then(|v| fix_from_owntracks_value(&v));
-                let stored_tst = std::fs::read_to_string(home().join("owntracks-last.json"))
-                    .ok()
-                    .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-                    .and_then(|v| fix_from_owntracks_value(&v))
-                    .and_then(|f| f.tst_epoch);
-                let stale = phonekit_domain::is_stale_fix(
-                    stored_tst,
-                    incoming.as_ref().and_then(|f| f.tst_epoch),
-                );
-                if let Some(fix) = incoming.filter(|_| !stale) {
-                    match std::fs::write(home().join("owntracks-last.json"), &body) {
+impl HttpServer {
+    fn handle_stream(&self, mut stream: std::net::TcpStream) {
+        {
+            let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(2)));
+            let request = read_http_request(&mut stream);
+            let method = request
+                .split_whitespace()
+                .next()
+                .unwrap_or("GET")
+                .to_string();
+            let path = request
+                .split_whitespace()
+                .nth(1)
+                .unwrap_or("/")
+                .split('?')
+                .next()
+                .unwrap_or("/")
+                .to_string();
+            let body = request.split("\r\n\r\n").nth(1).unwrap_or("").to_string();
+            if path == "/healthz" {
+                respond(&mut stream, 200, "OK", "text/plain", "ok");
+            } else if path == "/owntracks" {
+                if method == "POST" {
+                    // Stale-replay guard: OwnTracks re-publishes its retained
+                    // cached fix verbatim (same tst) when Android serves it
+                    // from cache — on 2026-12-12 it did so every 2 minutes for
+                    // 16h while the phone drove elsewhere, freezing the status
+                    // page coords. Never let such a POST rewind
+                    // owntracks-last.json or re-enter history; accept with 200
+                    // so the app does not queue and retry-storm. Unparseable
+                    // or empty bodies (fragmented POSTs) never touch the
+                    // stored fix — writing them would truncate it.
+                    let incoming = serde_json::from_str::<serde_json::Value>(&body)
+                        .ok()
+                        .and_then(|v| fix_from_owntracks_value(&v));
+                    let stored_tst = std::fs::read_to_string(self.home.join("owntracks-last.json"))
+                        .ok()
+                        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+                        .and_then(|v| fix_from_owntracks_value(&v))
+                        .and_then(|f| f.tst_epoch);
+                    let stale = phonekit_domain::is_stale_fix(
+                        stored_tst,
+                        incoming.as_ref().and_then(|f| f.tst_epoch),
+                    );
+                    if let Some(fix) = incoming.filter(|_| !stale) {
+                        match std::fs::write(self.home.join("owntracks-last.json"), &body) {
+                            Err(e) => respond(
+                                &mut stream,
+                                500,
+                                "Internal Server Error",
+                                "text/plain",
+                                &format!("write owntracks: {e}"),
+                            ),
+                            Ok(()) => {
+                                // Persistent store: every accepted fix goes to
+                                // the SQLite outbox (pushed to the Mac when
+                                // reachable); the JSONL keeps only the
+                                // jitter-deduped tail for the page.
+                                location_store::record_location(
+                                    &fix,
+                                    phonekit_domain::location_record::LocationSource::OwnTracks,
+                                );
+                                let cfg = self.config();
+                                let ingest = phonekit_domain::services::OwnTracksIngest::new(
+                                    self.history.clone(),
+                                );
+                                match ingest.ingest(&fix, &cfg) {
+                                    Ok(outcome) => {
+                                        for alert in &outcome.alerts {
+                                            let _ = write_alert(alert.kind, &alert.detail);
+                                            append_audit(alert.kind, &alert.detail);
+                                        }
+                                        respond(&mut stream, 200, "OK", "text/plain", "ok");
+                                    }
+                                    Err(e) => respond(
+                                        &mut stream,
+                                        500,
+                                        "Internal Server Error",
+                                        "text/plain",
+                                        &e.to_string(),
+                                    ),
+                                }
+                            }
+                        }
+                    } else {
+                        respond(&mut stream, 200, "OK", "text/plain", "ok");
+                    }
+                } else {
+                    respond(
+                        &mut stream,
+                        405,
+                        "Method Not Allowed",
+                        "text/plain",
+                        "POST only",
+                    );
+                }
+            } else if path == "/hook/checkin" {
+                if method == "POST" {
+                    let ts = timestamp().unwrap_or_default();
+                    let content = phonekit_domain::render_checkin_md(
+                        &ts,
+                        body.trim(),
+                        latest_location().as_ref(),
+                    );
+                    let dir = notes_dir().join("checkins");
+                    let result = std::fs::create_dir_all(&dir).and_then(|()| {
+                        std::fs::write(dir.join(phonekit_domain::checkin_filename(&ts)), content)
+                    });
+                    match result {
+                        Ok(()) => {
+                            append_audit("checkin", body.trim());
+                            respond(&mut stream, 200, "OK", "text/plain", "check-in saved")
+                        }
                         Err(e) => respond(
                             &mut stream,
                             500,
                             "Internal Server Error",
                             "text/plain",
-                            &format!("write owntracks: {e}"),
+                            &e.to_string(),
                         ),
-                        Ok(()) => {
-                            // Persistent store: every accepted fix goes to
-                            // the SQLite outbox (pushed to the Mac when
-                            // reachable); the JSONL keeps only the
-                            // jitter-deduped tail for the page.
-                            location_store::record_location(
-                                &fix,
-                                phonekit_domain::location_record::LocationSource::OwnTracks,
-                            );
-                            let cfg = read_config();
-                            let ingest = phonekit_domain::services::OwnTracksIngest::new(
-                                FileLocationHistory::new(home()),
-                            );
-                            match ingest.ingest(&fix, &cfg) {
-                                Ok(outcome) => {
-                                    for alert in &outcome.alerts {
-                                        let _ = write_alert(alert.kind, &alert.detail);
-                                        append_audit(alert.kind, &alert.detail);
-                                    }
-                                    respond(&mut stream, 200, "OK", "text/plain", "ok");
-                                }
-                                Err(e) => respond(
-                                    &mut stream,
-                                    500,
-                                    "Internal Server Error",
-                                    "text/plain",
-                                    &e.to_string(),
-                                ),
-                            }
-                        }
                     }
                 } else {
-                    respond(&mut stream, 200, "OK", "text/plain", "ok");
+                    respond(
+                        &mut stream,
+                        405,
+                        "Method Not Allowed",
+                        "text/plain",
+                        "POST only",
+                    );
                 }
-            } else {
-                respond(
-                    &mut stream,
-                    405,
-                    "Method Not Allowed",
-                    "text/plain",
-                    "POST only",
-                );
-            }
-        } else if path == "/hook/checkin" {
-            if method == "POST" {
-                let ts = timestamp().unwrap_or_default();
-                let content = phonekit_domain::render_checkin_md(
-                    &ts,
-                    body.trim(),
-                    latest_location().as_ref(),
-                );
-                let dir = notes_dir().join("checkins");
-                let result = std::fs::create_dir_all(&dir).and_then(|()| {
-                    std::fs::write(dir.join(phonekit_domain::checkin_filename(&ts)), content)
+            } else if path == "/hook/clip" {
+                if method == "POST" {
+                    match clipboard_set(body.trim()) {
+                        Ok(()) => {
+                            append_audit("hook-clip", body.trim());
+                            respond(&mut stream, 200, "OK", "text/plain", "clipboard set")
+                        }
+                        Err(e) => respond(
+                            &mut stream,
+                            500,
+                            "Internal Server Error",
+                            "text/plain",
+                            &e.to_string(),
+                        ),
+                    }
+                } else {
+                    respond(
+                        &mut stream,
+                        405,
+                        "Method Not Allowed",
+                        "text/plain",
+                        "POST only",
+                    );
+                }
+            } else if path == "/hook/battery" {
+                match self.battery.read() {
+                    Ok(reading) => respond(
+                        &mut stream,
+                        200,
+                        "OK",
+                        "application/json",
+                        &phonekit_domain::render_battery_json(&reading),
+                    ),
+                    Err(e) => respond(
+                        &mut stream,
+                        500,
+                        "Internal Server Error",
+                        "text/plain",
+                        &e.to_string(),
+                    ),
+                }
+            } else if path == "/hook/sync" {
+                if method == "POST" {
+                    // Detached: an incremental push can still take a while over
+                    // cellular and must not block the single-threaded loop.
+                    append_audit("hook-sync", "started");
+                    std::thread::spawn(|| {
+                        let _ = sync_all_now();
+                    });
+                    respond(&mut stream, 202, "Accepted", "text/plain", "sync started");
+                } else {
+                    respond(
+                        &mut stream,
+                        405,
+                        "Method Not Allowed",
+                        "text/plain",
+                        "POST only",
+                    );
+                }
+            } else if path == "/gallery" {
+                let entries = gallery_entries();
+                let html = phonekit_domain::render_gallery_html(&entries);
+                // Warm the thumb cache in the background while the browser
+                // requests individual thumbs (each is also generated on miss).
+                std::thread::spawn(move || {
+                    for rel in &entries {
+                        let _ = thumb_bytes(rel);
+                    }
                 });
-                match result {
+                respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
+            } else if path.starts_with("/tile/") {
+                let parts: Vec<&str> = path.split('/').collect();
+                let parsed = if parts.len() == 5 {
+                    let y = parts[4].strip_suffix(".png").unwrap_or(parts[4]);
+                    match (
+                        parts[2].parse::<u32>(),
+                        parts[3].parse::<u32>(),
+                        y.parse::<u32>(),
+                    ) {
+                        (Ok(z), Ok(x), Ok(yy)) if phonekit_domain::valid_tile(z, x, yy) => {
+                            Some((z, x, yy))
+                        }
+                        _ => None,
+                    }
+                } else {
+                    None
+                };
+                match parsed
+                    .and_then(|(z, x, y)| tile_data(z, x, y, self.config().tile_fetch_enabled))
+                {
+                    Some((bytes, ct)) => {
+                        respond_bytes(&mut stream, 200, "OK", ct, &bytes, "public, max-age=86400")
+                    }
+                    None => respond(
+                        &mut stream,
+                        404,
+                        "Not Found",
+                        "text/plain",
+                        "tile not found",
+                    ),
+                }
+            } else if let Some(rel) = path.strip_prefix("/thumb/") {
+                let rel_owned = rel.replace("%20", " ");
+                match thumb_bytes(&rel_owned) {
+                    Some(bytes) => respond_bytes(
+                        &mut stream,
+                        200,
+                        "OK",
+                        "image/jpeg",
+                        &bytes,
+                        "public, max-age=86400",
+                    ),
+                    None => respond(&mut stream, 404, "Not Found", "text/plain", "not found"),
+                }
+            } else if let Some(rel) = path.strip_prefix("/img/") {
+                let rel_owned = rel.replace("%20", " ");
+                match dcim_file(&rel_owned).and_then(|p| std::fs::read(&p).ok()) {
+                    Some(bytes) => {
+                        let ct = if rel_owned.to_ascii_lowercase().ends_with(".png") {
+                            "image/png"
+                        } else {
+                            "image/jpeg"
+                        };
+                        respond_bytes(&mut stream, 200, "OK", ct, &bytes, "public, max-age=86400");
+                    }
+                    None => respond(&mut stream, 404, "Not Found", "text/plain", "not found"),
+                }
+            } else if path == "/location.json" {
+                match latest_location() {
+                    Some(fix) => respond(
+                        &mut stream,
+                        200,
+                        "OK",
+                        "application/json",
+                        &phonekit_domain::render_location_json(&fix),
+                    ),
+                    None => respond(
+                        &mut stream,
+                        404,
+                        "Not Found",
+                        "application/json",
+                        "{\"error\":\"no gps logger data\"}",
+                    ),
+                }
+            } else if path == "/settings" && method == "POST" {
+                let fields = phonekit_domain::parse_form(&body);
+                let cfg = phonekit_domain::services::apply_settings_form(&self.config(), &fields);
+                match self.config.save(&cfg) {
                     Ok(()) => {
-                        append_audit("checkin", body.trim());
-                        respond(&mut stream, 200, "OK", "text/plain", "check-in saved")
+                        append_audit("settings", "saved");
+                        let html = phonekit_domain::render_settings_html(&cfg, true);
+                        respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
                     }
                     Err(e) => respond(
                         &mut stream,
@@ -285,198 +515,33 @@ fn handle_stream(mut stream: std::net::TcpStream) {
                         &e.to_string(),
                     ),
                 }
-            } else {
-                respond(
-                    &mut stream,
-                    405,
-                    "Method Not Allowed",
-                    "text/plain",
-                    "POST only",
-                );
-            }
-        } else if path == "/hook/clip" {
-            if method == "POST" {
-                match clipboard_set(body.trim()) {
-                    Ok(()) => {
-                        append_audit("hook-clip", body.trim());
-                        respond(&mut stream, 200, "OK", "text/plain", "clipboard set")
+            } else if path == "/settings" {
+                let mut cfg = self.config();
+                if cfg.device_name.is_none() {
+                    cfg.device_name = Some(device_name());
+                }
+                let html = phonekit_domain::render_settings_html(&cfg, false);
+                respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
+            } else if path == "/map" {
+                let html = phonekit_domain::render_interactive_map_html(latest_location().as_ref());
+                respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
+            } else if path == "/status.json" {
+                let json = phonekit_domain::render_status_json(&self.status_report());
+                respond(&mut stream, 200, "OK", "application/json", &json);
+            } else if path == "/" || path == "/notes" || path == "/notes/" {
+                let html = phonekit_domain::render_status_html(&self.status_report());
+                respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
+            } else if let Some(rel) = path.strip_prefix("/notes/") {
+                let rel_owned = rel.replace("%20", " ");
+                match render_note(&rel_owned) {
+                    Some(html) => {
+                        respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html)
                     }
-                    Err(e) => respond(
-                        &mut stream,
-                        500,
-                        "Internal Server Error",
-                        "text/plain",
-                        &e.to_string(),
-                    ),
+                    None => respond(&mut stream, 404, "Not Found", "text/plain", "not found"),
                 }
             } else {
-                respond(
-                    &mut stream,
-                    405,
-                    "Method Not Allowed",
-                    "text/plain",
-                    "POST only",
-                );
+                respond(&mut stream, 404, "Not Found", "text/plain", "not found");
             }
-        } else if path == "/hook/battery" {
-            match TermuxBatteryProbe.read() {
-                Ok(reading) => respond(
-                    &mut stream,
-                    200,
-                    "OK",
-                    "application/json",
-                    &phonekit_domain::render_battery_json(&reading),
-                ),
-                Err(e) => respond(
-                    &mut stream,
-                    500,
-                    "Internal Server Error",
-                    "text/plain",
-                    &e.to_string(),
-                ),
-            }
-        } else if path == "/hook/sync" {
-            if method == "POST" {
-                // Detached: an incremental push can still take a while over
-                // cellular and must not block the single-threaded loop.
-                append_audit("hook-sync", "started");
-                std::thread::spawn(|| {
-                    let _ = sync_all_now();
-                });
-                respond(&mut stream, 202, "Accepted", "text/plain", "sync started");
-            } else {
-                respond(
-                    &mut stream,
-                    405,
-                    "Method Not Allowed",
-                    "text/plain",
-                    "POST only",
-                );
-            }
-        } else if path == "/gallery" {
-            let entries = gallery_entries();
-            let html = phonekit_domain::render_gallery_html(&entries);
-            // Warm the thumb cache in the background while the browser
-            // requests individual thumbs (each is also generated on miss).
-            std::thread::spawn(move || {
-                for rel in &entries {
-                    let _ = thumb_bytes(rel);
-                }
-            });
-            respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
-        } else if path.starts_with("/tile/") {
-            let parts: Vec<&str> = path.split('/').collect();
-            let parsed = if parts.len() == 5 {
-                let y = parts[4].strip_suffix(".png").unwrap_or(parts[4]);
-                match (
-                    parts[2].parse::<u32>(),
-                    parts[3].parse::<u32>(),
-                    y.parse::<u32>(),
-                ) {
-                    (Ok(z), Ok(x), Ok(yy)) if phonekit_domain::valid_tile(z, x, yy) => {
-                        Some((z, x, yy))
-                    }
-                    _ => None,
-                }
-            } else {
-                None
-            };
-            match parsed.and_then(|(z, x, y)| tile_data(z, x, y)) {
-                Some((bytes, ct)) => {
-                    respond_bytes(&mut stream, 200, "OK", ct, &bytes, "public, max-age=86400")
-                }
-                None => respond(
-                    &mut stream,
-                    404,
-                    "Not Found",
-                    "text/plain",
-                    "tile not found",
-                ),
-            }
-        } else if let Some(rel) = path.strip_prefix("/thumb/") {
-            let rel_owned = rel.replace("%20", " ");
-            match thumb_bytes(&rel_owned) {
-                Some(bytes) => respond_bytes(
-                    &mut stream,
-                    200,
-                    "OK",
-                    "image/jpeg",
-                    &bytes,
-                    "public, max-age=86400",
-                ),
-                None => respond(&mut stream, 404, "Not Found", "text/plain", "not found"),
-            }
-        } else if let Some(rel) = path.strip_prefix("/img/") {
-            let rel_owned = rel.replace("%20", " ");
-            match dcim_file(&rel_owned).and_then(|p| std::fs::read(&p).ok()) {
-                Some(bytes) => {
-                    let ct = if rel_owned.to_ascii_lowercase().ends_with(".png") {
-                        "image/png"
-                    } else {
-                        "image/jpeg"
-                    };
-                    respond_bytes(&mut stream, 200, "OK", ct, &bytes, "public, max-age=86400");
-                }
-                None => respond(&mut stream, 404, "Not Found", "text/plain", "not found"),
-            }
-        } else if path == "/location.json" {
-            match latest_location() {
-                Some(fix) => respond(
-                    &mut stream,
-                    200,
-                    "OK",
-                    "application/json",
-                    &phonekit_domain::render_location_json(&fix),
-                ),
-                None => respond(
-                    &mut stream,
-                    404,
-                    "Not Found",
-                    "application/json",
-                    "{\"error\":\"no gps logger data\"}",
-                ),
-            }
-        } else if path == "/settings" && method == "POST" {
-            let fields = phonekit_domain::parse_form(&body);
-            let cfg = phonekit_domain::services::apply_settings_form(&read_config(), &fields);
-            match write_config(&cfg) {
-                Ok(()) => {
-                    append_audit("settings", "saved");
-                    let html = phonekit_domain::render_settings_html(&cfg, true);
-                    respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
-                }
-                Err(e) => respond(
-                    &mut stream,
-                    500,
-                    "Internal Server Error",
-                    "text/plain",
-                    &e.to_string(),
-                ),
-            }
-        } else if path == "/settings" {
-            let mut cfg = read_config();
-            if cfg.device_name.is_none() {
-                cfg.device_name = Some(device_name());
-            }
-            let html = phonekit_domain::render_settings_html(&cfg, false);
-            respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
-        } else if path == "/map" {
-            let html = phonekit_domain::render_interactive_map_html(latest_location().as_ref());
-            respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
-        } else if path == "/status.json" {
-            let json = phonekit_domain::render_status_json(&gather_status());
-            respond(&mut stream, 200, "OK", "application/json", &json);
-        } else if path == "/" || path == "/notes" || path == "/notes/" {
-            let html = phonekit_domain::render_status_html(&gather_status());
-            respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
-        } else if let Some(rel) = path.strip_prefix("/notes/") {
-            let rel_owned = rel.replace("%20", " ");
-            match render_note(&rel_owned) {
-                Some(html) => respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html),
-                None => respond(&mut stream, 404, "Not Found", "text/plain", "not found"),
-            }
-        } else {
-            respond(&mut stream, 404, "Not Found", "text/plain", "not found");
         }
     }
 }

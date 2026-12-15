@@ -102,6 +102,18 @@ impl FileConfigStore {
         }
     }
 
+    /// Load with the retained-wrapper semantics: a broken TOML file is
+    /// logged and treated as defaults instead of being silently hidden.
+    pub fn load_or_default(&self) -> PhonekitConfig {
+        match self.load() {
+            Ok(cfg) => cfg,
+            Err(e) => {
+                eprintln!("config: {e}; using defaults");
+                PhonekitConfig::default()
+            }
+        }
+    }
+
     fn load_legacy(&self) -> PhonekitConfig {
         match std::fs::read_to_string(&self.legacy_path) {
             Ok(text) => phonekit_domain::parse_config(&text),
@@ -133,7 +145,7 @@ impl ConfigStore for FileConfigStore {
     }
 }
 
-fn default_config_store() -> FileConfigStore {
+pub(crate) fn default_config_store() -> FileConfigStore {
     FileConfigStore::new(home().join(".phonekit.toml"), home().join(".phonekit.conf"))
 }
 
@@ -141,14 +153,7 @@ fn default_config_store() -> FileConfigStore {
 /// is logged and treated as defaults instead of silently falling back
 /// to the legacy file.
 pub fn read_config() -> phonekit_domain::PhonekitConfig {
-    use phonekit_domain::ConfigStore as _;
-    match default_config_store().load() {
-        Ok(cfg) => cfg,
-        Err(e) => {
-            eprintln!("config: {e}; using defaults");
-            phonekit_domain::PhonekitConfig::default()
-        }
-    }
+    default_config_store().load_or_default()
 }
 
 pub fn write_config(cfg: &phonekit_domain::PhonekitConfig) -> Result<(), PhonekitError> {

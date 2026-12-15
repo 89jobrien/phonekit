@@ -86,8 +86,14 @@ fn image_content_type(bytes: &[u8]) -> &'static str {
 
 /// Tile source order: disk cache, local mbtiles packs, then server-side
 /// fetch from the tile provider (phone egress), cached on disk. Browsers
-/// never contact the provider directly.
-pub(crate) fn tile_data(z: u32, x: u32, y: u32) -> Option<(Vec<u8>, &'static str)> {
+/// never contact the provider directly. `fetch_enabled` is the adapter
+/// configuration passed in by the HTTP handler.
+pub(crate) fn tile_data(
+    z: u32,
+    x: u32,
+    y: u32,
+    fetch_enabled: bool,
+) -> Option<(Vec<u8>, &'static str)> {
     let cache_dir = home().join("tile-cache");
     std::fs::create_dir_all(&cache_dir).ok()?;
     let cache_path = cache_dir.join(format!("{z}_{x}_{y}.png"));
@@ -99,7 +105,7 @@ pub(crate) fn tile_data(z: u32, x: u32, y: u32) -> Option<(Vec<u8>, &'static str
         let ct = image_content_type(&bytes);
         return Some((bytes, ct));
     }
-    if !read_config().tile_fetch_enabled {
+    if !fetch_enabled {
         return None;
     }
     let nanos = SystemTime::now()

@@ -4,18 +4,8 @@
 //! parameter per item, matching `WatchState`/`run_once`) and returns a
 //! decision; the driver/adapters perform the effects.
 //!
-//! TODO(solid/services): remaining extractions:
+//! TODO(solid/services): remaining extraction:
 //!
-//! 3. OwnTracksIngest — ingest rules currently inside the HTTP
-//!    handler (phonekit-infra `handle_stream`, `/owntracks` arm):
-//!    100 ft duplicate suppression (`is_duplicate_fix`), history
-//!    append policy, geofence transition -> alert + audit emission.
-//!    The HTTP adapter should only translate request/response.
-//! 4. SettingsUpdate — form validation currently in the `/settings`
-//!    POST arm of `handle_stream`: device_name blank-means-unset,
-//!    watch_quiet_secs clamp (already `valid_quiet_secs`), tile
-//!    toggle, geofence lat/lon pairing + radius clamp 50..=100_000.
-//!    Pure rule: (current config, submitted form) -> new config.
 //! 5. StatusAssembler — derivations currently in infra
 //!    `gather_status`: location age from epoch, trip miles over
 //!    history, driving label. Input becomes a raw StatusSnapshot
@@ -23,8 +13,10 @@
 //!    existing `StatusReport`.
 
 use crate::{
-    battery_alert, duty_skip_logs, format_index_line, is_image_path, quarantine_candidates,
-    rename_target, BatteryProbe, BatteryReading, ExifExtractor, PhonekitError, Snapshot,
+    battery_alert, duty_skip_logs, format_index_line, geofence_transition, is_duplicate_fix,
+    is_image_path, quarantine_candidates, rename_target, valid_geofence, valid_quiet_secs,
+    BatteryProbe, BatteryReading, ExifExtractor, LocationFix, LocationHistory, PhonekitConfig,
+    PhonekitError, Snapshot,
 };
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -42,6 +34,22 @@ pub struct BatteryPoll {
     pub reading: BatteryReading,
     pub alert: Option<&'static str>,
     pub skip_logs: bool,
+}
+
+/// One geofence alert decision; the adapter writes the alert file and
+/// audit line.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AlertEvent {
+    pub kind: &'static str,
+    pub detail: String,
+}
+
+/// Result of ingesting one OwnTracks fix.
+#[derive(Debug, Clone, PartialEq)]
+pub struct IngestOutcome {
+    /// True when the fix was appended to history (not a near-duplicate).
+    pub recorded: bool,
+    pub alerts: Vec<AlertEvent>,
 }
 
 /// DCIM-only quarantine policy: keep one keeper per hash inside the
@@ -150,6 +158,107 @@ pub fn battery_poll<P: BatteryProbe>(
         alert,
         skip_logs,
     })
+}
+
+/// Ingest one accepted OwnTracks fix: append to history unless it is a
+/// stationary near-duplicate of the last stored fix, then report any
+/// geofence transition. The adapter performs the alert/audit writes.
+pub struct OwnTracksIngest<H: LocationHistory> {
+    history: H,
+}
+
+impl<H: LocationHistory> OwnTracksIngest<H> {
+    pub fn new(history: H) -> Self {
+        OwnTracksIngest { history }
+    }
+
+    pub fn ingest(
+        &self,
+        fix: &LocationFix,
+        cfg: &PhonekitConfig,
+    ) -> Result<IngestOutcome, PhonekitError> {
+        let prev = self.history.latest();
+        let is_dupe = prev
+            .as_ref()
+            .map(|p| is_duplicate_fix(p, fix))
+            .unwrap_or(false);
+        if !is_dupe {
+            self.history.append(fix)?;
+        }
+        let mut alerts = Vec::new();
+        if let (Some(p), Some((center_lat, center_lon, radius_m))) =
+            (prev.as_ref(), valid_geofence(cfg))
+        {
+            if let Some(kind) = geofence_transition(p, fix, center_lat, center_lon, radius_m) {
+                alerts.push(AlertEvent {
+                    kind,
+                    detail: format!("{},{}", fix.lat, fix.lon),
+                });
+            }
+        }
+        Ok(IngestOutcome {
+            recorded: !is_dupe,
+            alerts,
+        })
+    }
+}
+
+/// Pure `/settings` POST rule: (current config, submitted form) -> new
+/// config. Blank device_name unsets it; quiet seconds clamp; tile toggle;
+/// geofence lat/lon only pair when both are in range (blank fields clear);
+/// radius clamps to 50..=100_000.
+pub fn apply_settings_form(cfg: &PhonekitConfig, fields: &[(String, String)]) -> PhonekitConfig {
+    let mut cfg = cfg.clone();
+    let get = |key: &str| {
+        fields
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.clone())
+    };
+    match get("device_name") {
+        Some(v) if !v.trim().is_empty() => cfg.device_name = Some(v.trim().to_string()),
+        Some(_) => cfg.device_name = None,
+        None => {}
+    }
+    if let Some(q) = get("watch_quiet_secs").and_then(|v| v.trim().parse::<u64>().ok()) {
+        cfg.watch_quiet_secs = Some(valid_quiet_secs(q));
+    }
+    if let Some(v) = get("tile_fetch_enabled") {
+        cfg.tile_fetch_enabled = v != "disabled";
+    }
+    let geo_num = |key: &str| get(key).and_then(|v| v.trim().parse::<f64>().ok());
+    match (geo_num("geofence_lat"), geo_num("geofence_lon")) {
+        (Some(lat), Some(lon))
+            if (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon) =>
+        {
+            cfg.geofence_lat = Some(lat);
+            cfg.geofence_lon = Some(lon);
+        }
+        _ => {
+            if get("geofence_lat")
+                .map(|v| v.trim().is_empty())
+                .unwrap_or(false)
+            {
+                cfg.geofence_lat = None;
+            }
+            if get("geofence_lon")
+                .map(|v| v.trim().is_empty())
+                .unwrap_or(false)
+            {
+                cfg.geofence_lon = None;
+            }
+        }
+    }
+    match get("geofence_radius_m") {
+        Some(v) if v.trim().is_empty() => cfg.geofence_radius_m = None,
+        Some(v) => {
+            if let Ok(n) = v.trim().parse::<u64>() {
+                cfg.geofence_radius_m = Some(n.clamp(50, 100_000));
+            }
+        }
+        None => {}
+    }
+    cfg
 }
 
 #[cfg(test)]
@@ -321,5 +430,177 @@ mod tests {
             .expect("fake probe cannot fail");
         assert_eq!(poll.alert, None);
         assert!(poll.skip_logs);
+    }
+
+    fn fix(lat: f64, lon: f64) -> LocationFix {
+        LocationFix {
+            lat,
+            lon,
+            time: String::new(),
+            tst_epoch: None,
+            speed_mps: None,
+            course_deg: None,
+        }
+    }
+
+    struct FakeHistory {
+        fixes: std::cell::RefCell<Vec<LocationFix>>,
+    }
+
+    impl FakeHistory {
+        fn new(fixes: Vec<LocationFix>) -> Self {
+            FakeHistory {
+                fixes: std::cell::RefCell::new(fixes),
+            }
+        }
+    }
+
+    impl LocationHistory for FakeHistory {
+        fn latest(&self) -> Option<LocationFix> {
+            self.fixes.borrow().last().cloned()
+        }
+
+        fn history(&self) -> Vec<LocationFix> {
+            self.fixes.borrow().clone()
+        }
+
+        fn append(&self, fix: &LocationFix) -> Result<(), PhonekitError> {
+            self.fixes.borrow_mut().push(fix.clone());
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn own_tracks_ingest_appends_new_fix_without_alerts() {
+        let ingest = OwnTracksIngest::new(FakeHistory::new(vec![fix(34.0, -79.0)]));
+        let outcome = ingest
+            .ingest(&fix(34.01, -79.0), &PhonekitConfig::default())
+            .expect("fake history cannot fail");
+        assert!(outcome.recorded);
+        assert!(outcome.alerts.is_empty());
+    }
+
+    #[test]
+    fn own_tracks_ingest_skips_near_duplicate() {
+        let ingest = OwnTracksIngest::new(FakeHistory::new(vec![fix(34.0, -79.0)]));
+        let outcome = ingest
+            .ingest(&fix(34.0, -79.0), &PhonekitConfig::default())
+            .expect("fake history cannot fail");
+        assert!(!outcome.recorded);
+        assert!(outcome.alerts.is_empty());
+    }
+
+    fn geofence_cfg(lat: f64, lon: f64, radius_m: u64) -> PhonekitConfig {
+        PhonekitConfig {
+            geofence_lat: Some(lat),
+            geofence_lon: Some(lon),
+            geofence_radius_m: Some(radius_m),
+            ..PhonekitConfig::default()
+        }
+    }
+
+    #[test]
+    fn own_tracks_ingest_reports_geofence_arrived() {
+        let ingest = OwnTracksIngest::new(FakeHistory::new(vec![fix(34.0, -79.0)]));
+        let outcome = ingest
+            .ingest(&fix(34.5, -79.3), &geofence_cfg(34.5, -79.3, 500))
+            .expect("fake history cannot fail");
+        assert_eq!(outcome.alerts.len(), 1);
+        assert_eq!(outcome.alerts[0].kind, "geofence-arrived");
+        assert_eq!(outcome.alerts[0].detail, "34.5,-79.3");
+    }
+
+    #[test]
+    fn own_tracks_ingest_reports_geofence_left() {
+        let ingest = OwnTracksIngest::new(FakeHistory::new(vec![fix(34.5, -79.3)]));
+        let outcome = ingest
+            .ingest(&fix(34.0, -79.0), &geofence_cfg(34.5, -79.3, 500))
+            .expect("fake history cannot fail");
+        assert_eq!(outcome.alerts.len(), 1);
+        assert_eq!(outcome.alerts[0].kind, "geofence-left");
+        assert_eq!(outcome.alerts[0].detail, "34,-79");
+    }
+
+    fn fields(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn apply_settings_form_sets_and_clears_device_name() {
+        let cfg = PhonekitConfig {
+            device_name: Some("Old".to_string()),
+            ..PhonekitConfig::default()
+        };
+        let set = apply_settings_form(&cfg, &fields(&[("device_name", " New Phone ")]));
+        assert_eq!(set.device_name.as_deref(), Some("New Phone"));
+        let cleared = apply_settings_form(&set, &fields(&[("device_name", "   ")]));
+        assert_eq!(cleared.device_name, None);
+    }
+
+    #[test]
+    fn apply_settings_form_clamps_quiet_secs() {
+        let cfg = PhonekitConfig::default();
+        assert_eq!(
+            apply_settings_form(&cfg, &fields(&[("watch_quiet_secs", "1")])).watch_quiet_secs,
+            Some(5)
+        );
+        assert_eq!(
+            apply_settings_form(&cfg, &fields(&[("watch_quiet_secs", "99999")])).watch_quiet_secs,
+            Some(3600)
+        );
+    }
+
+    #[test]
+    fn apply_settings_form_toggles_tiles() {
+        let cfg = PhonekitConfig::default();
+        assert!(
+            !apply_settings_form(&cfg, &fields(&[("tile_fetch_enabled", "disabled")]))
+                .tile_fetch_enabled
+        );
+        assert!(
+            apply_settings_form(&cfg, &fields(&[("tile_fetch_enabled", "enabled")]))
+                .tile_fetch_enabled
+        );
+    }
+
+    #[test]
+    fn apply_settings_form_pairs_geofence_and_clamps_radius() {
+        let cfg = PhonekitConfig::default();
+        let updated = apply_settings_form(
+            &cfg,
+            &fields(&[
+                ("geofence_lat", "34.5"),
+                ("geofence_lon", "-79.3"),
+                ("geofence_radius_m", "10"),
+            ]),
+        );
+        assert_eq!(updated.geofence_lat, Some(34.5));
+        assert_eq!(updated.geofence_lon, Some(-79.3));
+        assert_eq!(updated.geofence_radius_m, Some(50));
+        let wide = apply_settings_form(&cfg, &fields(&[("geofence_radius_m", "999999")]));
+        assert_eq!(wide.geofence_radius_m, Some(100_000));
+    }
+
+    #[test]
+    fn apply_settings_form_clears_blank_geofence_fields() {
+        let cfg = geofence_cfg(34.5, -79.3, 500);
+        let cleared =
+            apply_settings_form(&cfg, &fields(&[("geofence_lat", ""), ("geofence_lon", "")]));
+        assert_eq!(cleared.geofence_lat, None);
+        assert_eq!(cleared.geofence_lon, None);
+    }
+
+    #[test]
+    fn apply_settings_form_ignores_out_of_range_geofence() {
+        let cfg = geofence_cfg(34.5, -79.3, 500);
+        let unchanged = apply_settings_form(
+            &cfg,
+            &fields(&[("geofence_lat", "999"), ("geofence_lon", "0")]),
+        );
+        assert_eq!(unchanged.geofence_lat, Some(34.5));
+        assert_eq!(unchanged.geofence_lon, Some(-79.3));
     }
 }

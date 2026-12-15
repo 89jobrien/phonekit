@@ -1,8 +1,7 @@
 // Composition root: this file wires domain services to infra adapters and
 // dispatches CLI commands. It must not grow business rules.
 // TODO(solid/composition-root): remaining use-case logic moves to
-// phonekit-domain services (see services/mod.rs): OwnTracksIngest and
-// SettingsUpdate from the HTTP handler, StatusAssembler from
+// phonekit-domain services (see services/mod.rs): StatusAssembler from
 // gather_status. Watch-loop mechanics (sleep/print/append) stay here by
 // design.
 use domain::{

@@ -576,7 +576,7 @@ pub fn gather_status() -> phonekit_domain::StatusReport {
             .unwrap_or(0);
         now.saturating_sub(tst)
     });
-    let history = load_history();
+    let history = load_history_from(&home());
     let now_epoch = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -1196,12 +1196,41 @@ fn read_tail_text(path: &Path, max_bytes: u64) -> String {
     }
 }
 
-fn load_history() -> Vec<phonekit_domain::LocationFix> {
-    read_tail_text(&home().join("owntracks-history.jsonl"), 1_048_576)
+fn load_history_from(root: &Path) -> Vec<phonekit_domain::LocationFix> {
+    read_tail_text(&root.join("owntracks-history.jsonl"), 1_048_576)
         .lines()
         .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
         .filter_map(|v| fix_from_owntracks_value(&v))
         .collect()
+}
+
+/// Port adapter for `phonekit_domain::LocationHistory` over the
+/// OwnTracks JSONL history under `home`.
+pub struct FileLocationHistory {
+    home: PathBuf,
+}
+
+impl FileLocationHistory {
+    pub fn new(home: PathBuf) -> Self {
+        FileLocationHistory { home }
+    }
+}
+
+impl phonekit_domain::LocationHistory for FileLocationHistory {
+    fn latest(&self) -> Option<phonekit_domain::LocationFix> {
+        load_history_from(&self.home).last().cloned()
+    }
+
+    fn history(&self) -> Vec<phonekit_domain::LocationFix> {
+        load_history_from(&self.home)
+    }
+
+    fn append(&self, fix: &phonekit_domain::LocationFix) -> Result<(), PhonekitError> {
+        append_line(
+            &self.home.join("owntracks-history.jsonl"),
+            &phonekit_domain::render_location_json(fix),
+        )
+    }
 }
 
 fn audit_tail() -> Vec<String> {
@@ -1311,20 +1340,16 @@ fn handle_stream(mut stream: std::net::TcpStream) {
                     stored_tst,
                     incoming.as_ref().and_then(|f| f.tst_epoch),
                 );
-                if incoming.is_none() || stale {
-                    respond(&mut stream, 200, "OK", "text/plain", "ok");
-                } else if let Err(e) = std::fs::write(home().join("owntracks-last.json"), &body) {
-                    respond(
-                        &mut stream,
-                        500,
-                        "Internal Server Error",
-                        "text/plain",
-                        &format!("write owntracks: {e}"),
-                    );
-                } else {
-                    {
-                        if let Some(fix) = incoming {
-                            let prev = load_history().last().cloned();
+                if let Some(fix) = incoming.filter(|_| !stale) {
+                    match std::fs::write(home().join("owntracks-last.json"), &body) {
+                        Err(e) => respond(
+                            &mut stream,
+                            500,
+                            "Internal Server Error",
+                            "text/plain",
+                            &format!("write owntracks: {e}"),
+                        ),
+                        Ok(()) => {
                             // Persistent store: every accepted fix goes to
                             // the SQLite outbox (pushed to the Mac when
                             // reachable); the JSONL keeps only the
@@ -1333,30 +1358,29 @@ fn handle_stream(mut stream: std::net::TcpStream) {
                                 &fix,
                                 phonekit_domain::location_record::LocationSource::OwnTracks,
                             );
-                            let is_dupe = prev
-                                .as_ref()
-                                .map(|p| phonekit_domain::is_duplicate_fix(p, &fix))
-                                .unwrap_or(false);
-                            if !is_dupe {
-                                let _ = append_line(
-                                    &home().join("owntracks-history.jsonl"),
-                                    &phonekit_domain::render_location_json(&fix),
-                                );
-                            }
                             let cfg = read_config();
-                            if let (Some(p), Some((clat, clon, radius))) =
-                                (prev.as_ref(), phonekit_domain::valid_geofence(&cfg))
-                            {
-                                if let Some(kind) = phonekit_domain::geofence_transition(
-                                    p, &fix, clat, clon, radius,
-                                ) {
-                                    let detail = format!("{},{}", fix.lat, fix.lon);
-                                    let _ = write_alert(kind, &detail);
-                                    append_audit(kind, &detail);
+                            let ingest = phonekit_domain::services::OwnTracksIngest::new(
+                                FileLocationHistory::new(home()),
+                            );
+                            match ingest.ingest(&fix, &cfg) {
+                                Ok(outcome) => {
+                                    for alert in &outcome.alerts {
+                                        let _ = write_alert(alert.kind, &alert.detail);
+                                        append_audit(alert.kind, &alert.detail);
+                                    }
+                                    respond(&mut stream, 200, "OK", "text/plain", "ok");
                                 }
+                                Err(e) => respond(
+                                    &mut stream,
+                                    500,
+                                    "Internal Server Error",
+                                    "text/plain",
+                                    &e.to_string(),
+                                ),
                             }
                         }
                     }
+                } else {
                     respond(&mut stream, 200, "OK", "text/plain", "ok");
                 }
             } else {
@@ -1546,56 +1570,7 @@ fn handle_stream(mut stream: std::net::TcpStream) {
             }
         } else if path == "/settings" && method == "POST" {
             let fields = phonekit_domain::parse_form(&body);
-            let get = |key: &str| {
-                fields
-                    .iter()
-                    .find(|(k, _)| k == key)
-                    .map(|(_, v)| v.clone())
-            };
-            let mut cfg = read_config();
-            match get("device_name") {
-                Some(v) if !v.trim().is_empty() => cfg.device_name = Some(v.trim().to_string()),
-                Some(_) => cfg.device_name = None,
-                None => {}
-            }
-            if let Some(q) = get("watch_quiet_secs").and_then(|v| v.trim().parse::<u64>().ok()) {
-                cfg.watch_quiet_secs = Some(phonekit_domain::valid_quiet_secs(q));
-            }
-            if let Some(v) = get("tile_fetch_enabled") {
-                cfg.tile_fetch_enabled = v != "disabled";
-            }
-            let geo_num = |key: &str| get(key).and_then(|v| v.trim().parse::<f64>().ok());
-            match (geo_num("geofence_lat"), geo_num("geofence_lon")) {
-                (Some(lat), Some(lon))
-                    if (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon) =>
-                {
-                    cfg.geofence_lat = Some(lat);
-                    cfg.geofence_lon = Some(lon);
-                }
-                _ => {
-                    if get("geofence_lat")
-                        .map(|v| v.trim().is_empty())
-                        .unwrap_or(false)
-                    {
-                        cfg.geofence_lat = None;
-                    }
-                    if get("geofence_lon")
-                        .map(|v| v.trim().is_empty())
-                        .unwrap_or(false)
-                    {
-                        cfg.geofence_lon = None;
-                    }
-                }
-            }
-            match get("geofence_radius_m") {
-                Some(v) if v.trim().is_empty() => cfg.geofence_radius_m = None,
-                Some(v) => {
-                    if let Ok(n) = v.trim().parse::<u64>() {
-                        cfg.geofence_radius_m = Some(n.clamp(50, 100_000));
-                    }
-                }
-                None => {}
-            }
+            let cfg = phonekit_domain::services::apply_settings_form(&read_config(), &fields);
             match write_config(&cfg) {
                 Ok(()) => {
                     append_audit("settings", "saved");

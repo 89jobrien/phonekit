@@ -18,7 +18,7 @@ pub mod ports;
 pub mod render;
 pub mod services;
 
-pub use ports::ExifExtractor;
+pub use ports::{ExifExtractor, LocationHistory};
 
 #[cfg(kani)]
 mod kani_proofs;

@@ -41,10 +41,18 @@
 //! }
 //! ```
 
-use crate::ExifInfo;
+use crate::{ExifInfo, LocationFix, PhonekitError};
 use std::path::Path;
 
 /// Reads image metadata. Adapter: `phonekit_infra::KamadakExifExtractor`.
 pub trait ExifExtractor {
     fn extract(&self, path: &Path) -> ExifInfo;
+}
+
+/// Reads and appends the location history. Adapter:
+/// `phonekit_infra::FileLocationHistory`.
+pub trait LocationHistory {
+    fn latest(&self) -> Option<LocationFix>;
+    fn history(&self) -> Vec<LocationFix>;
+    fn append(&self, fix: &LocationFix) -> Result<(), PhonekitError>;
 }

@@ -1,25 +1,19 @@
 //! HTTP driving adapter: request parsing + routing + responses.
 //!
-//! TODO(solid/http-adapter): extract `serve`/`handle_stream` from
-//! lib.rs into this module, then strip it down to translation only.
-//! Business decisions currently inside the handler move to domain
-//! services (phonekit-domain services stub):
-//! - `/owntracks`: duplicate suppression, history append policy,
-//!   geofence transition -> alert/audit  => services::OwnTracksIngest
-//! - `/settings` POST: form validation/clamping/mutation
-//!   => services::SettingsUpdate (pure: config + form -> config)
-//! - `/hook/sync`, `/hook/checkin`, `/hook/clip`, `/hook/battery`:
-//!   thin calls into services/ports, audit entry on success only
-//! - gallery ordering/truncation (`gallery_entries`) and tile
-//!   source precedence cache -> mbtiles -> fetch (`tile_data`)
-//!   are policy too; they stay here only as named adapter
-//!   configuration, with the precedence rule documented/tested
-//!   as such (see integration stub in crates/phonekit/tests/).
+//! TODO(solid/http-adapter): `serve`/`handle_stream` still live in
+//! lib.rs; moving them here is the per-system module split (issue #5).
+//! The business rules they used to hold now live in domain services:
+//! - `/owntracks` -> `services::OwnTracksIngest` (near-duplicate
+//!   suppression, history append policy, geofence transition alerts).
+//!   The adapter parses the body, applies the stale-replay guard,
+//!   persists the raw last fix, records the SQLite outbox row and
+//!   writes the alert/audit lines from the outcome.
+//! - `/settings` POST -> `services::apply_settings_form` (pure
+//!   config + form -> config). The adapter reads/writes config and
+//!   renders the response.
 //!
-//! Also fix while here: the single 8 KiB `read` truncates request
-//! bodies larger than the buffer (settings/checkin posts). Read
-//! until end-of-headers + Content-Length, with a hard cap.
-//!
-//! Wiring target: `serve(status_source, config_store, services...)`
-//! constructed in the composition root, instead of the handler
-//! reaching for `home()`/`read_config()`/filesystem directly.
+//! Decision (issue #3): gallery ordering/truncation (`gallery_entries`)
+//! and tile source precedence cache -> mbtiles -> fetch (`tile_data`)
+//! stay adapter configuration in lib.rs, documented at each function;
+//! they are meant to be exercised by the binary-spawn integration tests
+//! (issue #12) rather than moved into the domain.

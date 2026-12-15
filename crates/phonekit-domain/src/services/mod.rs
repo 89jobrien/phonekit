@@ -3,14 +3,10 @@
 //! Each service is generic over the port it consumes (max one generic
 //! parameter per item, matching `WatchState`/`run_once`) and returns a
 //! decision; the driver/adapters perform the effects.
-//!
-//! TODO(solid/services): remaining extraction:
-//!
-//! 5. StatusAssembler — derivations currently in infra
-//!    `gather_status`: location age from epoch, trip miles over
-//!    history, driving label. Input becomes a raw StatusSnapshot
-//!    from a StatusSource port (see ports stub); output is the
-//!    existing `StatusReport`.
+
+pub mod status;
+
+pub use status::{assemble_status, StatusSnapshot};
 
 use crate::{
     battery_alert, duty_skip_logs, format_index_line, geofence_transition, is_duplicate_fix,

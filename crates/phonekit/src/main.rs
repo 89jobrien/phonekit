@@ -6,7 +6,7 @@
 // design.
 use domain::{
     battery_line, dedupe_groups, format_battery_line, format_dedupe_report, format_netinfo_line,
-    format_storage_report, render_status_text, run_once, WatchState,
+    format_storage_report, render_status_text, run_once, DirectoryScanner, WatchState,
 };
 use phonekit_domain as domain;
 use phonekit_domain::services::{
@@ -58,7 +58,7 @@ fn run_watch() -> Result<(), domain::PhonekitError> {
     let dcim = infra::dcim_dir();
     let sync = infra::RsyncPhotoSync;
     let mut state = WatchState::new(quiet_period());
-    state.prime(infra::scan(&dcim));
+    state.prime(infra::FilesystemScanner.scan(&dcim));
     println!("watching {} (quiet {:?})", dcim.display(), quiet_period());
     let mut last_battery_log = Instant::now();
     // First GPS poll fires on the first loop pass (backdated 15 min),
@@ -75,7 +75,7 @@ fn run_watch() -> Result<(), domain::PhonekitError> {
             &mut state,
             &sync,
             &dcim,
-            infra::scan(&dcim),
+            infra::FilesystemScanner.scan(&dcim),
             SystemTime::now(),
         )?;
         if !changed.is_empty() {
@@ -148,7 +148,7 @@ fn run_watch() -> Result<(), domain::PhonekitError> {
 
 fn run_index_photos() -> Result<(), domain::PhonekitError> {
     let dcim = infra::dcim_dir();
-    let snap = infra::scan(&dcim);
+    let snap = infra::FilesystemScanner.scan(&dcim);
     let mut entries: Vec<(PathBuf, u64)> = snap
         .iter()
         .map(|(path, (size, _))| (path.to_path_buf(), *size))
@@ -219,7 +219,7 @@ fn run_dedupe(args: &[String]) -> Result<(), domain::PhonekitError> {
 fn run_rename_photos(args: &[String]) -> Result<(), domain::PhonekitError> {
     let apply = args.iter().any(|a| a == "--apply");
     let dcim = infra::dcim_dir();
-    let snap = infra::scan(&dcim);
+    let snap = infra::FilesystemScanner.scan(&dcim);
     let plan = plan_renames(&snap, &dcim, &infra::KamadakExifExtractor);
     for (from, to) in &plan.renames {
         println!("{} -> {}", from.display(), to.display());

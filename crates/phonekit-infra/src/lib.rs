@@ -110,6 +110,15 @@ pub fn scan(root: &Path) -> Snapshot {
     snap
 }
 
+/// Port adapter for `phonekit_domain::DirectoryScanner`.
+pub struct FilesystemScanner;
+
+impl phonekit_domain::DirectoryScanner for FilesystemScanner {
+    fn scan(&self, root: &Path) -> Snapshot {
+        scan(root)
+    }
+}
+
 pub fn append_line(path: &Path, line: &str) -> Result<(), PhonekitError> {
     use std::fs::OpenOptions;
     let mut file = OpenOptions::new()
@@ -567,44 +576,48 @@ fn battery_levels() -> Vec<u8> {
     phonekit_domain::parse_battery_levels(&read_tail_text(&home().join("battery.log"), 262_144))
 }
 
-pub fn gather_status() -> phonekit_domain::StatusReport {
-    let location = latest_location();
-    let location_age_secs = location.as_ref().and_then(|fix| fix.tst_epoch).map(|tst| {
-        let now = SystemTime::now()
+/// Port adapter for `phonekit_domain::StatusSource`: raw probes only,
+/// no derivations.
+pub struct TermuxStatusSource {
+    home: PathBuf,
+}
+
+impl TermuxStatusSource {
+    pub fn new(home: PathBuf) -> Self {
+        TermuxStatusSource { home }
+    }
+}
+
+impl phonekit_domain::StatusSource for TermuxStatusSource {
+    fn snapshot(&self) -> phonekit_domain::services::StatusSnapshot {
+        let now_epoch = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        now.saturating_sub(tst)
-    });
-    let history = load_history_from(&home());
-    let now_epoch = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    let (today_miles, total_miles) = phonekit_domain::trip_miles(&history, now_epoch);
-    let driving_label = location
-        .as_ref()
-        .and_then(|fix| phonekit_domain::driving_label(fix, location_age_secs));
-    phonekit_domain::StatusReport {
-        battery: TermuxBatteryProbe.read().ok(),
-        disk_use_pct: disk_use_pct(),
-        uptime_secs: uptime_secs(),
-        generated_at: timestamp().unwrap_or_default(),
-        services: service_states(),
-        syncthing: syncthing_state(),
-        thumb_cache_files: thumb_cache_files(),
-        tile_packs: tile_pack_names(),
-        device_name: device_name(),
-        location,
-        location_age_secs,
-        notes: phonekit_domain::md_notes(&list_relative_files(&notes_dir())),
-        battery_tail: battery_tail(),
-        today_miles,
-        total_miles,
-        driving_label,
-        audit_tail: audit_tail(),
-        battery_levels: battery_levels(),
+        phonekit_domain::services::StatusSnapshot {
+            battery: TermuxBatteryProbe.read().ok(),
+            disk_use_pct: disk_use_pct(),
+            uptime_secs: uptime_secs(),
+            generated_at: timestamp().unwrap_or_default(),
+            services: service_states(),
+            syncthing: syncthing_state(),
+            thumb_cache_files: thumb_cache_files(),
+            tile_packs: tile_pack_names(),
+            device_name: device_name(),
+            location: latest_location(),
+            history: load_history_from(&self.home),
+            now_epoch,
+            notes: phonekit_domain::md_notes(&list_relative_files(&notes_dir())),
+            audit_tail: audit_tail(),
+            battery_levels: battery_levels(),
+            battery_tail: battery_tail(),
+        }
     }
+}
+
+pub fn gather_status() -> phonekit_domain::StatusReport {
+    use phonekit_domain::StatusSource as _;
+    phonekit_domain::services::assemble_status(TermuxStatusSource::new(home()).snapshot())
 }
 
 fn render_note(rel: &str) -> Option<String> {

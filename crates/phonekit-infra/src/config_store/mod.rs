@@ -9,8 +9,10 @@
 //! - `save`: canonical TOML, written atomically (temp file + rename,
 //!   matching the tile-cache pattern).
 
+use crate::*;
 use phonekit_domain::{ConfigStore, PhonekitConfig, PhonekitError};
 use std::path::PathBuf;
+use std::process::Command;
 
 #[derive(serde::Deserialize, Default)]
 struct TomlGeofence {
@@ -128,6 +130,50 @@ impl ConfigStore for FileConfigStore {
             .map_err(|e| PhonekitError::Io(format!("write {}: {e}", tmp.display())))?;
         std::fs::rename(&tmp, &self.toml_path)
             .map_err(|e| PhonekitError::Io(format!("rename {}: {e}", self.toml_path.display())))
+    }
+}
+
+fn default_config_store() -> FileConfigStore {
+    FileConfigStore::new(home().join(".phonekit.toml"), home().join(".phonekit.conf"))
+}
+
+/// Loads config through the `ConfigStore` adapter. A broken TOML file
+/// is logged and treated as defaults instead of silently falling back
+/// to the legacy file.
+pub fn read_config() -> phonekit_domain::PhonekitConfig {
+    use phonekit_domain::ConfigStore as _;
+    match default_config_store().load() {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            eprintln!("config: {e}; using defaults");
+            phonekit_domain::PhonekitConfig::default()
+        }
+    }
+}
+
+pub fn write_config(cfg: &phonekit_domain::PhonekitConfig) -> Result<(), PhonekitError> {
+    use phonekit_domain::ConfigStore as _;
+    default_config_store().save(cfg)
+}
+
+pub(crate) fn device_name() -> String {
+    // Config file wins so the display name can change without a rebuild:
+    // $HOME/.phonekit.toml (or legacy .phonekit.conf) `device_name`.
+    if let Some(name) = read_config().device_name {
+        return name;
+    }
+    // Android leaves net.hostname unset on this device ("localhost");
+    // fall back to the display name this phonekit is deployed as.
+    let hn = Command::new("getprop")
+        .arg("net.hostname")
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    if hn.is_empty() || hn == "localhost" {
+        "My Phone".to_string()
+    } else {
+        hn
     }
 }
 

@@ -8,6 +8,7 @@
 //! - fs: scan, append_line, hashing, quarantine moves, rotation, audit log
 //! - http: serve + handle_stream (see http/mod.rs)
 //! - config_store: read_config/write_config TOML+legacy (see stub)
+//! - dotfiles: snapshot manifest/observe/apply/export for bootstrap
 //! - tiles: mbtiles lookup, tile cache/fetch, content-type sniffing
 //! - location: latest_location (OwnTracks file + GPX tail), history
 //! - ops: git_backup, ship_logs, bwtest, make_qr_png, storage_rows, net
@@ -27,6 +28,7 @@
 //! relationship: conformance live tests for PhotoSync need this first.
 pub mod bringup;
 pub mod config_store;
+pub mod dotfiles;
 pub mod exif;
 pub mod fs;
 pub mod http;
@@ -40,6 +42,7 @@ pub mod tiles;
 
 pub use bringup::bring_up;
 pub use config_store::{read_config, write_config};
+pub use dotfiles::{default_dotfiles_root, Dotfiles, Manifest, PathRecord, PathsManifest};
 pub use exif::{extract_exif, KamadakExifExtractor};
 pub use fs::{
     append_line, dir_total_bytes, hash_dupes, move_to_quarantine, rotate_if_large, scan,

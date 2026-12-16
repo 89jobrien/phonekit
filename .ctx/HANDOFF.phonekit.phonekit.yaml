@@ -66,6 +66,23 @@ items:
         note: Cargo.lock is listed in .gitignore, so committing the regenerated lockfile for issue #15 needs git add -f Cargo.lock or removing that ignore entry.
 
 log:
+  - date: 20261216.130500
+    session: 3
+    summary: >-
+      Built the whole-home phone dotfiles bootstrap (godmode brainstorm -> design ->
+      plan -> t1-t12): domain planner (dotfiles::plan_bootstrap + review gate),
+      infra snapshot adapter (manifest/paths/observe/apply/export/secrets),
+      `phonekit bootstrap|dotfiles`, Mac `phonekit-mac provision` (cross-compiles
+      aarch64-linux-android with NDK r30, pushes dotfiles + age secrets, bootstraps,
+      verifies via doctor). Private repo 89jobrien/phone-dotfiles seeded from the
+      live phone export; secrets.age dual-recipient (phone + Mac escrow key at
+      ~/.config/phonekit/age.key). Provision verified: doctor "phone dotfiles
+      (in sync)"; remaining DOWN is only "location fresh" (no GPS fix currently).
+      Incident during rollout: a seed placeholder overwrote authorized_keys/
+      .phonekit.toml on the phone and locked SSH out; recovered by clipboard-delivered
+      command; seed no longer ships operator-owned files and the plan now mandates
+      export-before-apply. phoneki-2 (Termux:Boot) is actually installed
+      (com.termux.boot present).
   - date: 20261212.142321
     session: 2
     summary: Migrated phonekit to a 4-crate Rust workspace (domain/infra/binary/mac) with SOLID and testing TODO stubs, ran SOLID and seven-dimension testing audits, filed 16 GitHub issues under 3 milestones, wrote 3 design docs (hexagonal approved), and ingested the 10-task hexagonal plan as godmode t1-t10.

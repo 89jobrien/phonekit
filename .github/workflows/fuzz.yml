@@ -1,0 +1,52 @@
+name: Fuzz
+
+# Nightly (and on-demand) short fuzz runs over the parsers that take
+# external input: GPX exports, user-edited config, HTTP form bodies,
+# procps uptime output. Budget is deliberately small - crash-freedom
+# table stakes, not proof. Corpus seeds under fuzz/corpus/<target>/ are
+# permanent: a crashing input is minimised into the corpus plus a
+# regression test, never deleted.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  FUZZ_SECS: 30
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - fuzz_gpx_parse
+          - fuzz_config_parse
+          - fuzz_form_parse
+          - fuzz_uptime_parse
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --locked
+      - name: Fuzz ${{ matrix.target }}
+        run: cargo fuzz run ${{ matrix.target }} -- -max_total_time=$FUZZ_SECS
+      - name: Upload crash artifacts and grown corpus
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-artifacts-${{ matrix.target }}
+          path: |
+            fuzz/artifacts/${{ matrix.target }}/
+            fuzz/corpus/${{ matrix.target }}/
+          if-no-files-found: ignore

@@ -33,7 +33,10 @@ struct TomlConfig {
     geofence: Option<TomlGeofence>,
 }
 
-fn parse_toml_config(text: &str) -> Option<PhonekitConfig> {
+/// Parses canonical TOML config text. Returns `None` on invalid TOML -
+/// callers decide whether that is an error (`FileConfigStore::load`
+/// makes it one) or a fallback.
+pub fn parse_toml_config(text: &str) -> Option<PhonekitConfig> {
     let parsed: TomlConfig = toml::from_str(text).ok()?;
     let geo = parsed.geofence.unwrap_or_default();
     Some(PhonekitConfig {

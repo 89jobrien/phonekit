@@ -15,6 +15,7 @@ description = "Fuzz targets for phonekit parsers of external input (excluded fro
 [dependencies]
 libfuzzer-sys = "0.4"
 phonekit-domain = { path = "../crates/phonekit-domain" }
+phonekit-infra = { path = "../crates/phonekit-infra" }
 
 [[bin]]
 name = "fuzz_gpx_parse"

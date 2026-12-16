@@ -48,9 +48,8 @@ jobs:
       - run: cargo nextest run --workspace
       # TODO(ci): insta snapshot review belongs here if/when insta
       # tests land (see phonekit-domain render/mod.rs stub).
-      # TODO(ci): fuzz job (nightly, short budget) once cargo install
-      # cargo-fuzz is wired: cargo +nightly fuzz run <target>
-      # -- -max_total_time=30 for each target in fuzz/fuzz_targets/.
+      # Fuzzing runs in its own workflow (fuzz.yml): nightly, 30s per
+      # target on schedule, workflow_dispatch and develop pushes.
 
   # Promote staging -> main only when every check above is green.
   # Fast-forward only: if main has diverged, fail loudly instead of

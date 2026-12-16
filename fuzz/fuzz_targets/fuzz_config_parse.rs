@@ -1,9 +1,7 @@
 #![no_main]
-//! Fuzz target: legacy key=value config parsing (user-edited file).
-//! Invariant: never panics on arbitrary text. Callback TODO: also
-//! fuzz phonekit-infra's TOML config parse once it is an exposed
-//! function (today parse_toml_config is private in infra lib.rs
-//! and errors are silently swallowed — see config_store stub).
+//! Fuzz target: config parsing of external input (user-edited file).
+//! Invariants: never panics on arbitrary text, for both the legacy
+//! key=value parser and the canonical TOML parser.
 
 use libfuzzer_sys::fuzz_target;
 
@@ -20,4 +18,6 @@ fuzz_target!(|data: &[u8]| {
         assert!((-90.0..=90.0).contains(&lat));
         assert!((-180.0..=180.0).contains(&lon));
     }
+    // Canonical TOML: invalid input returns None, never a panic.
+    let _ = phonekit_infra::config_store::parse_toml_config(text);
 });

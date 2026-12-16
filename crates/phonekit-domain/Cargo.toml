@@ -19,5 +19,4 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
 # tracked as extraction TODOs in src/render/mod.rs and src/ports/mod.rs.
 
 [dev-dependencies]
-# TODO(testing/property): add `proptest = "1"` here and turn
-# tests/property.rs from ignored placeholders into real invariant tests.
+proptest = "1"

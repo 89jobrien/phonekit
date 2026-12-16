@@ -28,7 +28,7 @@ pub fn parse_uptime_output(text: &str) -> u64 {
         let mut it = s.split(':');
         let h: u64 = it.next().and_then(|v| v.trim().parse().ok()).unwrap_or(0);
         let m: u64 = it.next().and_then(|v| v.trim().parse().ok()).unwrap_or(0);
-        h * 3_600 + m * 60
+        h.saturating_mul(3_600).saturating_add(m.saturating_mul(60))
     };
     if first.contains("day") {
         let days: u64 = first
@@ -37,7 +37,7 @@ pub fn parse_uptime_output(text: &str) -> u64 {
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
         let rest = parts.next().unwrap_or("").trim();
-        days * 86_400 + parse_hm(rest)
+        days.saturating_mul(86_400).saturating_add(parse_hm(rest))
     } else if first.contains(':') {
         parse_hm(first)
     } else if first.contains("min") {
@@ -45,8 +45,8 @@ pub fn parse_uptime_output(text: &str) -> u64 {
             .split_whitespace()
             .next()
             .and_then(|v| v.parse().ok())
-            .unwrap_or(0)
-            * 60
+            .unwrap_or(0u64)
+            .saturating_mul(60)
     } else {
         0
     }

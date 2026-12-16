@@ -70,8 +70,27 @@ Tailnet toolkit for a phone in an RV: Rust daemon/CLI for Termux on Android
   with `termux-wake-lock` + `runsvdir ../usr/var/service &`.
 - `termux-location` needs the Termux:API app from F-Droid; the Play-Store
   "stub" build only prints "not yet available on Google Play".
-- `phonekit-mac deploy` rsyncs `~/dev/phonekit` to the phone and builds
-  there; the workspace-layout deploy is not yet proven on-device.
+- Building phonekit on the phone is BROKEN with Termux's packaged
+  rustc (1.100.1): every build-script/proc-macro crate fails with
+  "crate `std` required to be available in rlib format" (reproduced
+  with plain serde). No escape hatches: rustup-init panics on
+  Android, upstream publishes no rustc/cargo components for
+  aarch64-linux-android hosts, and `-Z build-std` hits the same wall.
+  Cross-compile on the Mac instead: `rustup target add
+aarch64-linux-android`, NDK clang as linker
+  (`CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=.../aarch64-linux-android24-clang`,
+  plus `CC_`/`AR_aarch64_linux_android`), `cargo build --release
+--target aarch64-linux-android -p phonekit`, scp the binary to
+  `$PREFIX/bin/phonekit`, then `sv up`. (`phonekit-mac deploy` still
+  assumes an on-phone cargo build.)
+- Fresh-Termux checklist after a reinstall (the uid changes — update
+  `User` in ssh-phone-config; host keys + authorized_keys regenerate):
+  create `$PREFIX/var/service/phonekit-{watch,serve}/run`
+  (`exec phonekit watch|serve 2>&1`, plus `down` files until the
+  binary exists), `~/.phonekit.toml` with
+  `serve_addr = "<tailnet-ip>:8399"`, and
+  `~/.termux/boot/phonekit.sh` (`termux-wake-lock` + detached
+  `runsvdir`) for Termux:Boot persistence.
 
 ## Tests
 

@@ -57,7 +57,10 @@ impl HttpServer {
 }
 
 fn render_note(rel: &str) -> Option<String> {
-    let root = notes_dir();
+    render_note_at(&notes_dir(), rel)
+}
+
+pub fn render_note_at(root: &std::path::Path, rel: &str) -> Option<String> {
     let joined = root.join(rel);
     let canonical = joined.canonicalize().ok()?;
     let canonical_root = root.canonicalize().ok()?;

@@ -45,7 +45,7 @@ pub use fs::{
     append_line, dir_total_bytes, hash_dupes, move_to_quarantine, rotate_if_large, scan,
     write_alert, FilesystemScanner,
 };
-pub use http::{gallery_entries, serve};
+pub use http::{gallery_entries, render_note_at, serve};
 pub use location::{latest_location, FileLocationHistory};
 pub use ops::{bwtest, git_backup, make_qr_png, net_addrs, ship_logs, storage_rows};
 pub use rsync::{rsync_to_mac, sync_all_now, RsyncPhotoSync};

@@ -2,7 +2,7 @@ use sha2::{Digest, Sha256};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{TcpListener, TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
 
 /// Location is stale when the newest fix is older than this. OwnTracks
@@ -832,15 +832,7 @@ fn mirror_report() -> phonekit_domain::StatusReport {
     let driving_label = location
         .as_ref()
         .and_then(|f| phonekit_domain::driving_label(f, location_age_secs));
-    let (phone_base, _) = phone_page_base();
-    let tunnel_status = run_output(
-        "curl",
-        &["-s", "-m", "2", &format!("{phone_base}/status.json")],
-    );
-    let device_name = serde_json::from_str::<serde_json::Value>(&tunnel_status)
-        .ok()
-        .and_then(|v| v["device_name"].as_str().map(|s| s.to_string()))
-        .unwrap_or_else(|| "phone (mirror)".to_string());
+    let device_name = mirror_device_name();
     phonekit_domain::StatusReport {
         battery: None,
         disk_use_pct: None,
@@ -850,17 +842,17 @@ fn mirror_report() -> phonekit_domain::StatusReport {
             .to_string(),
         services: Vec::new(),
         syncthing: None,
-        thumb_cache_files: 0,
+        thumb_cache_files: mac_thumb_cache_count(),
         tile_packs: Vec::new(),
         device_name,
         location,
         location_age_secs,
-        notes: Vec::new(),
+        notes: mac_notes(),
         battery_tail: Vec::new(),
         today_miles,
         total_miles,
         driving_label,
-        audit_tail: Vec::new(),
+        audit_tail: mac_audit_tail(),
         battery_levels: Vec::new(),
     }
 }
@@ -917,6 +909,9 @@ fn tile_bytes(z: u32, x: u32, y: u32) -> Option<Vec<u8>> {
     let cache_path = cache_dir.join(format!("{z}_{x}_{y}.png"));
     if let Ok(bytes) = std::fs::read(&cache_path) {
         return Some(bytes);
+    }
+    if !phonekit_infra::read_config().tile_fetch_enabled {
+        return None;
     }
     let nanos = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
@@ -1138,6 +1133,250 @@ fn read_ingest_request(stream: &mut TcpStream) -> String {
     String::from_utf8_lossy(&buf).to_string()
 }
 
+/// Syncthing-delivered phone photos on the Mac (same root `pregen`
+/// thumbnails from).
+fn mac_photos_dir() -> PathBuf {
+    home().join(".tailscale/data/phone-photos")
+}
+
+/// Syncthing-delivered notes on the Mac (phone checkins land here).
+fn mac_notes_dir() -> PathBuf {
+    home().join(".tailscale/data/notes")
+}
+
+/// Shared with `pregen`: sha256(rel-path) keys, sips-generated.
+fn mac_thumb_cache_dir() -> PathBuf {
+    home().join(".tailscale/cache/thumb-cache")
+}
+
+fn mac_guarded_file(root: &std::path::Path, rel: &str) -> Option<PathBuf> {
+    let canonical = root.join(rel).canonicalize().ok()?;
+    let canonical_root = root.canonicalize().ok()?;
+    if canonical.starts_with(&canonical_root) {
+        Some(canonical)
+    } else {
+        None
+    }
+}
+
+fn mac_gallery_entries_in(root: &std::path::Path) -> Vec<String> {
+    let mut items: Vec<(std::time::SystemTime, String)> = phonekit_infra::scan(root)
+        .iter()
+        .filter(|(p, _)| phonekit_domain::is_image_path(p))
+        .filter_map(|(p, (_, mtime))| {
+            p.strip_prefix(root)
+                .ok()
+                .map(|rel| (*mtime, rel.display().to_string()))
+        })
+        .collect();
+    items.sort_by_key(|a| std::cmp::Reverse(a.0));
+    items.truncate(60);
+    items.into_iter().map(|(_, rel)| rel).collect()
+}
+
+fn mac_gallery_entries() -> Vec<String> {
+    mac_gallery_entries_in(&mac_photos_dir())
+}
+
+fn mac_thumb_bytes_in(
+    mirror: &std::path::Path,
+    cache: &std::path::Path,
+    rel: &str,
+) -> Option<Vec<u8>> {
+    let source = mac_guarded_file(mirror, rel)?;
+    let cache_path = cache.join(format!("{}.jpg", sha256_hex(rel)));
+    if let Ok(bytes) = std::fs::read(&cache_path) {
+        return Some(bytes);
+    }
+    std::fs::create_dir_all(cache).ok()?;
+    let src = source.to_string_lossy().into_owned();
+    let out = cache_path.to_string_lossy().into_owned();
+    let status = Command::new("sips")
+        .arg("-Z")
+        .arg("480")
+        .arg("-s")
+        .arg("format")
+        .arg("jpeg")
+        .arg(&src)
+        .arg("--out")
+        .arg(&out)
+        .status()
+        .ok()?;
+    if !status.success() {
+        return None;
+    }
+    std::fs::read(&cache_path).ok()
+}
+
+fn mac_thumb_bytes(rel: &str) -> Option<Vec<u8>> {
+    mac_thumb_bytes_in(&mac_photos_dir(), &mac_thumb_cache_dir(), rel)
+}
+
+fn mac_thumb_cache_count() -> usize {
+    std::fs::read_dir(mac_thumb_cache_dir())
+        .map(|rd| rd.count())
+        .unwrap_or(0)
+}
+
+fn mac_notes_in(root: &std::path::Path) -> Vec<String> {
+    let rels: Vec<String> = phonekit_infra::scan(root)
+        .keys()
+        .filter_map(|p| {
+            p.strip_prefix(root)
+                .ok()
+                .map(|rel| rel.display().to_string())
+        })
+        .collect();
+    phonekit_domain::md_notes(&rels)
+}
+
+fn mac_notes() -> Vec<String> {
+    mac_notes_in(&mac_notes_dir())
+}
+
+fn mac_audit(kind: &str, detail: &str) {
+    let ts = phonekit_infra::timestamp().unwrap_or_default();
+    let line = format!("{ts} {kind} {detail}\n");
+    let path = ingest_dir().join("audit.log");
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
+        let _ = file.write_all(line.as_bytes());
+    }
+}
+
+fn mac_audit_tail() -> Vec<String> {
+    let text = std::fs::read_to_string(ingest_dir().join("audit.log")).unwrap_or_default();
+    let lines: Vec<String> = text.lines().map(|l| l.to_string()).collect();
+    let start = lines.len().saturating_sub(10);
+    lines[start..].to_vec()
+}
+
+fn mirror_device_name() -> String {
+    let (phone_base, _) = phone_page_base();
+    let tunnel_status = run_output(
+        "curl",
+        &["-s", "-m", "2", &format!("{phone_base}/status.json")],
+    );
+    serde_json::from_str::<serde_json::Value>(&tunnel_status)
+        .ok()
+        .and_then(|v| v["device_name"].as_str().map(|s| s.to_string()))
+        .unwrap_or_else(|| "phone (mirror)".to_string())
+}
+
+fn handle_mac_checkin(stream: &mut TcpStream, body: &str) {
+    let ts = phonekit_infra::timestamp().unwrap_or_default();
+    let content =
+        phonekit_domain::render_checkin_md(&ts, body.trim(), mac_latest_location().as_ref());
+    let dir = mac_notes_dir().join("checkins");
+    let result = std::fs::create_dir_all(&dir)
+        .and_then(|()| std::fs::write(dir.join(phonekit_domain::checkin_filename(&ts)), content));
+    match result {
+        Ok(()) => {
+            mac_audit("checkin", body.trim());
+            ingest_respond(stream, 200, "OK", "text/plain", "check-in saved");
+        }
+        Err(e) => ingest_respond(
+            stream,
+            500,
+            "Internal Server Error",
+            "text/plain",
+            &e.to_string(),
+        ),
+    }
+}
+
+fn handle_mac_clip(stream: &mut TcpStream, body: &str) {
+    let text = body.trim();
+    let mut child = match Command::new("pbcopy")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(child) => child,
+        Err(e) => {
+            ingest_respond(
+                stream,
+                500,
+                "Internal Server Error",
+                "text/plain",
+                &format!("pbcopy: {e}"),
+            );
+            return;
+        }
+    };
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(text.as_bytes());
+    }
+    match child.wait() {
+        Ok(status) if status.success() => {
+            mac_audit("hook-clip", text);
+            ingest_respond(stream, 200, "OK", "text/plain", "clipboard set");
+        }
+        _ => ingest_respond(
+            stream,
+            500,
+            "Internal Server Error",
+            "text/plain",
+            "pbcopy failed",
+        ),
+    }
+}
+
+fn handle_mac_battery(stream: &mut TcpStream) {
+    let (base, _) = phone_page_base();
+    let raw = run_output("curl", &["-s", "-m", "5", &format!("{base}/hook/battery")]);
+    if serde_json::from_str::<serde_json::Value>(raw.trim()).is_ok() {
+        ingest_respond(stream, 200, "OK", "application/json", &raw);
+    } else {
+        ingest_respond(
+            stream,
+            503,
+            "Service Unavailable",
+            "application/json",
+            "{\"error\":\"battery unavailable\"}",
+        );
+    }
+}
+
+fn handle_mac_sync(stream: &mut TcpStream) {
+    mac_audit("hook-sync", "started");
+    let photos = mac_photos_dir();
+    let ssh_config = home().join(".tailscale/config/ssh-phone-config");
+    std::thread::spawn(move || {
+        let _ = std::fs::create_dir_all(&photos);
+        let ssh_arg = format!("ssh -F {}", ssh_config.display());
+        let dest = format!("{}/", photos.display());
+        let _ = Command::new("rsync")
+            .args(["-av", "-e", &ssh_arg, "phone:storage/shared/DCIM/", &dest])
+            .status();
+    });
+    ingest_respond(stream, 202, "Accepted", "text/plain", "sync started");
+}
+
+fn handle_mac_settings_post(stream: &mut TcpStream, body: &str) {
+    let fields = phonekit_domain::parse_form(body);
+    let cfg =
+        phonekit_domain::services::apply_settings_form(&phonekit_infra::read_config(), &fields);
+    match phonekit_infra::write_config(&cfg) {
+        Ok(()) => {
+            mac_audit("settings", "saved");
+            let html = phonekit_domain::render_settings_html(&cfg, true);
+            ingest_respond(stream, 200, "OK", "text/html; charset=utf-8", &html);
+        }
+        Err(e) => ingest_respond(
+            stream,
+            500,
+            "Internal Server Error",
+            "text/plain",
+            &e.to_string(),
+        ),
+    }
+}
+
 fn handle_ingest_stream(mut stream: TcpStream) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
     let request = read_ingest_request(&mut stream);
@@ -1186,7 +1425,63 @@ fn handle_ingest_stream(mut stream: TcpStream) {
         ingest_respond(&mut stream, 200, "OK", "text/html", &location_page_html());
     } else if path.starts_with("/tile/") {
         handle_tile(&mut stream, &path);
-    } else if path == "/" {
+    } else if path == "/hook/checkin" && method == "POST" {
+        handle_mac_checkin(&mut stream, &body);
+    } else if path == "/hook/clip" && method == "POST" {
+        handle_mac_clip(&mut stream, &body);
+    } else if path == "/hook/battery" {
+        handle_mac_battery(&mut stream);
+    } else if path == "/hook/sync" && method == "POST" {
+        handle_mac_sync(&mut stream);
+    } else if path == "/hook/checkin" || path == "/hook/clip" || path == "/hook/sync" {
+        ingest_respond(
+            &mut stream,
+            405,
+            "Method Not Allowed",
+            "text/plain",
+            "POST only",
+        );
+    } else if path == "/gallery" {
+        let entries = mac_gallery_entries();
+        let html = phonekit_domain::render_gallery_html(&entries);
+        std::thread::spawn(move || {
+            for rel in &entries {
+                let _ = mac_thumb_bytes(rel);
+            }
+        });
+        ingest_respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
+    } else if let Some(rel) = path.strip_prefix("/thumb/") {
+        let rel_owned = rel.replace("%20", " ");
+        match mac_thumb_bytes(&rel_owned) {
+            Some(bytes) => ingest_respond_bytes(&mut stream, 200, "OK", "image/jpeg", &bytes),
+            None => ingest_respond(&mut stream, 404, "Not Found", "text/plain", "not found"),
+        }
+    } else if let Some(rel) = path.strip_prefix("/img/") {
+        let rel_owned = rel.replace("%20", " ");
+        match mac_guarded_file(&mac_photos_dir(), &rel_owned).and_then(|p| std::fs::read(&p).ok()) {
+            Some(bytes) => {
+                let ct = if rel_owned.to_ascii_lowercase().ends_with(".png") {
+                    "image/png"
+                } else {
+                    "image/jpeg"
+                };
+                ingest_respond_bytes(&mut stream, 200, "OK", ct, &bytes);
+            }
+            None => ingest_respond(&mut stream, 404, "Not Found", "text/plain", "not found"),
+        }
+    } else if path == "/settings" && method == "POST" {
+        handle_mac_settings_post(&mut stream, &body);
+    } else if path == "/settings" {
+        let mut cfg = phonekit_infra::read_config();
+        if cfg.device_name.is_none() {
+            cfg.device_name = Some(mirror_device_name());
+        }
+        let html = phonekit_domain::render_settings_html(&cfg, false);
+        ingest_respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
+    } else if path == "/map" {
+        let html = phonekit_domain::render_interactive_map_html(mac_latest_location().as_ref());
+        ingest_respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html);
+    } else if path == "/" || path == "/notes" || path == "/notes/" {
         ingest_respond(
             &mut stream,
             200,
@@ -1194,6 +1489,12 @@ fn handle_ingest_stream(mut stream: TcpStream) {
             "text/html",
             &phonekit_domain::render_status_html(&mirror_report()),
         );
+    } else if let Some(rel) = path.strip_prefix("/notes/") {
+        let rel_owned = rel.replace("%20", " ");
+        match phonekit_infra::render_note_at(&mac_notes_dir(), &rel_owned) {
+            Some(html) => ingest_respond(&mut stream, 200, "OK", "text/html; charset=utf-8", &html),
+            None => ingest_respond(&mut stream, 404, "Not Found", "text/plain", "not found"),
+        }
     } else {
         ingest_respond(&mut stream, 404, "Not Found", "text/plain", "not found");
     }
@@ -1414,5 +1715,71 @@ mod tests {
             extract_between("<apikey>XYZ</apikey>", "<apikey>", "</apikey>").as_deref(),
             Some("XYZ")
         );
+    }
+
+    fn tmp_root(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("phonekit-mac-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("tmp dir");
+        dir
+    }
+
+    #[test]
+    fn gallery_entries_filters_images_and_sorts_newest_first() {
+        let root = tmp_root("gallery");
+        let cam = root.join("Camera");
+        std::fs::create_dir_all(&cam).expect("cam dir");
+        std::fs::write(cam.join("a.jpg"), "a").expect("a.jpg");
+        std::fs::write(root.join("notes.txt"), "x").expect("notes.txt");
+        std::fs::write(cam.join("b.jpg"), "b").expect("b.jpg");
+        assert_eq!(
+            mac_gallery_entries_in(&root),
+            vec!["Camera/b.jpg".to_string(), "Camera/a.jpg".to_string()]
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn thumb_bytes_guards_traversal_and_serves_cache() {
+        let root = tmp_root("thumb");
+        let cache = root.join("cache");
+        let cam = root.join("Camera");
+        std::fs::create_dir_all(&cam).expect("cam dir");
+        std::fs::create_dir_all(&cache).expect("cache dir");
+        std::fs::write(cam.join("x.jpg"), "src").expect("x.jpg");
+        let secret_name = format!("phonekit-mac-test-secret-{}.jpg", std::process::id());
+        let secret = std::env::temp_dir().join(&secret_name);
+        std::fs::write(&secret, "secret").expect("secret");
+        std::fs::write(
+            cache.join(format!("{}.jpg", sha256_hex("Camera/x.jpg"))),
+            [0xFF, 0xD8, 0xFF],
+        )
+        .expect("seed thumb cache");
+        assert_eq!(
+            mac_thumb_bytes_in(&root, &cache, "Camera/x.jpg").as_deref(),
+            Some(&[0xFF, 0xD8, 0xFF][..])
+        );
+        assert_eq!(
+            mac_thumb_bytes_in(&root, &cache, &format!("../{secret_name}")),
+            None
+        );
+        let _ = std::fs::remove_file(&secret);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn notes_in_lists_markdown_recursively() {
+        let root = tmp_root("notes");
+        let checkins = root.join("checkins");
+        std::fs::create_dir_all(&checkins).expect("checkins dir");
+        std::fs::write(root.join("README.md"), "# hi").expect("README.md");
+        std::fs::write(checkins.join("a.md"), "# a").expect("a.md");
+        std::fs::write(root.join("blob.bin"), "x").expect("blob.bin");
+        let notes = mac_notes_in(&root);
+        assert_eq!(notes.len(), 2);
+        assert!(notes.contains(&"README.md".to_string()));
+        assert!(notes.contains(&"checkins/a.md".to_string()));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

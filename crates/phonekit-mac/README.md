@@ -14,9 +14,11 @@ forward supervisor, used only while direct tailnet access is down),
 `deploy` (rsync + rebuild + restart on the phone), `smoke` (live page
 checks), `check` (workspace fmt/test/clippy gates), `status` (pretty-print
 the phone status JSON), `swiftbar` (renders the SwiftBar menu), `locate`
-(one-shot Mac location into the store), `ingest` (Tier-2 receiver:
-OwnTracks posts, phone outbox `/events`, mirror + `/location` pages on
-127.0.0.1:8401).
+(one-shot Mac location into the store), `ingest` (Tier-2 receiver +
+mirror server: OwnTracks posts, phone outbox `/events`, mirror `/` +
+`/location` pages and phone-page parity routes (`/map`, `/gallery`,
+`/settings`, `/notes`, `/hook/*`) backed by the Syncthing photo/notes
+mirrors, on 127.0.0.1:8401).
 
 See the repo root README for configuration (`~/.swiftbar/phonekit.conf`:
 `map_provider`, `phone_ip`, `phone_port`) and the SSH alias `phone`

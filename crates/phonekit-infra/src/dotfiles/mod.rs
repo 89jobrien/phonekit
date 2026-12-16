@@ -8,7 +8,8 @@
 
 use crate::*;
 use phonekit_domain::services::dotfiles::{
-    format_bootstrap_step, BootstrapState, BootstrapStep, FileEntry, FileState, RepoSpec,
+    format_bootstrap_step, plan_bootstrap, review_gate_lines, summarize_drift, BootstrapState,
+    BootstrapStep, FileEntry, FileState, RepoSpec,
 };
 use phonekit_domain::PhonekitError;
 use sha2::{Digest, Sha256};
@@ -402,6 +403,350 @@ impl Dotfiles {
     }
 }
 
+/// Result of `export`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExportReport {
+    pub written: Vec<String>,
+    pub review_lines: Vec<String>,
+}
+
+/// `$PREFIX` derivation mirroring `status::service_dir` (home/../usr).
+pub(crate) fn prefix_dir(home: &Path) -> PathBuf {
+    home.parent()
+        .map(|p| p.join("usr"))
+        .unwrap_or_else(|| PathBuf::from("/data/data/com.termux/files/usr"))
+}
+
+impl Dotfiles {
+    /// Capture live state: walk $HOME (denylist applied, symlinks skipped
+    /// with `storage/` never followed) plus the two phonekit service units
+    /// into `snapshot/`, regenerate `paths.toml`, refresh `packages.txt`,
+    /// re-encrypt `secrets.age`. Returns written paths + review lines
+    /// (NEW/GONE vs previous paths manifest) for the commit gate.
+    pub fn export(&self, manifest: &Manifest) -> Result<ExportReport, PhonekitError> {
+        let previous = self.load_paths().unwrap_or_default();
+        let mut written = Vec::new();
+        std::fs::create_dir_all(&self.root)
+            .map_err(|e| PhonekitError::Io(format!("mkdir {}: {e}", self.root.display())))?;
+        let snapshot_root = self.root.join(SNAPSHOT_DIR);
+        let mut current: PathsManifest = PathsManifest::new();
+        let mut home_files = Vec::new();
+        collect_files(&self.home, "", &manifest.deny, &mut home_files);
+        for (rel, abs) in &home_files {
+            let key = format!("home/{rel}");
+            let dest = snapshot_root.join(&key);
+            copy_snapshot(abs, &dest)?;
+            current.insert(key, record_of(abs)?);
+            written.push(dest.display().to_string());
+        }
+        for unit in [crate::bringup::WATCH_SERVICE, crate::bringup::SERVE_SERVICE] {
+            let abs = self.prefix.join("var/service").join(unit).join("run");
+            if abs.is_file() {
+                let key = format!("prefix/var/service/{unit}/run");
+                let dest = snapshot_root.join(&key);
+                copy_snapshot(&abs, &dest)?;
+                current.insert(key, record_of(&abs)?);
+                written.push(dest.display().to_string());
+            }
+        }
+        let mut existing = Vec::new();
+        collect_snapshot_files(&snapshot_root, &snapshot_root, &mut existing);
+        for rel in existing {
+            if !current.contains_key(&rel) {
+                let _ = std::fs::remove_file(snapshot_root.join(&rel));
+            }
+        }
+        let paths_text = toml::to_string(&current)
+            .map_err(|e| PhonekitError::Io(format!("serialize paths.toml: {e}")))?;
+        let paths_dest = self.root.join(PATHS_FILE);
+        std::fs::write(&paths_dest, paths_text)
+            .map_err(|e| PhonekitError::Io(format!("write {}: {e}", paths_dest.display())))?;
+        written.push(paths_dest.display().to_string());
+        match Command::new("apt-mark").arg("showmanual").output() {
+            Ok(out) if out.status.success() => {
+                let dest = self.root.join(PACKAGES_FILE);
+                std::fs::write(&dest, &out.stdout)
+                    .map_err(|e| PhonekitError::Io(format!("write {}: {e}", dest.display())))?;
+                written.push(dest.display().to_string());
+            }
+            _ => eprintln!("export: apt-mark unavailable, packages.txt unchanged"),
+        }
+        if let Ok(Some(p)) = self.export_secrets(manifest) {
+            written.push(p);
+        }
+        let prev_sizes: std::collections::BTreeMap<String, u64> =
+            previous.iter().map(|(k, v)| (k.clone(), v.size)).collect();
+        let curr_sizes: std::collections::BTreeMap<String, u64> =
+            current.iter().map(|(k, v)| (k.clone(), v.size)).collect();
+        let review = review_gate_lines(&prev_sizes, &curr_sizes);
+        Ok(ExportReport {
+            written,
+            review_lines: review,
+        })
+    }
+
+    /// Stage key material, tar, age-encrypt dual-recipient. `Ok(None)` =
+    /// nothing staged or `age`/pubkeys unavailable (reported, not fatal).
+    fn export_secrets(&self, manifest: &Manifest) -> Result<Option<String>, PhonekitError> {
+        let Some(secrets) = &manifest.secrets else {
+            return Ok(None);
+        };
+        self.ensure_phone_age_key();
+        let mut recipients = Vec::new();
+        let phone_pub = self.root.join(&secrets.pubkey);
+        if phone_pub.is_file() {
+            recipients.push(phone_pub);
+        }
+        let mac_pub = self.root.join("pubkeys/mac-age.pub");
+        if mac_pub.is_file() {
+            recipients.push(mac_pub);
+        }
+        if recipients.is_empty() {
+            eprintln!("export: no age pubkeys in dotfiles root, secrets skipped");
+            return Ok(None);
+        }
+        if Command::new("age").arg("--version").output().is_err() {
+            eprintln!("export: age binary unavailable, secrets skipped");
+            return Ok(None);
+        }
+        let stage =
+            std::env::temp_dir().join(format!("phonekit-dotfiles-export-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&stage);
+        std::fs::create_dir_all(&stage)
+            .map_err(|e| PhonekitError::Io(format!("mkdir {}: {e}", stage.display())))?;
+        #[cfg(unix)]
+        set_mode(&stage, 0o700);
+        let result = (|| {
+            let mut staged = 0;
+            for rel in SECRET_HOME_FILES {
+                let src = self.home.join(rel);
+                if src.is_file() {
+                    let dst = stage.join("home").join(rel);
+                    std::fs::create_dir_all(dst.parent().expect("parent"))
+                        .map_err(|e| PhonekitError::Io(format!("mkdir stage: {e}")))?;
+                    std::fs::copy(&src, &dst)
+                        .map_err(|e| PhonekitError::Io(format!("stage {rel}: {e}")))?;
+                    staged += 1;
+                }
+            }
+            for rel in SECRET_PREFIX_FILES {
+                let src = self.prefix.join(rel);
+                if src.is_file() {
+                    let dst = stage.join("prefix").join(rel);
+                    std::fs::create_dir_all(dst.parent().expect("parent"))
+                        .map_err(|e| PhonekitError::Io(format!("mkdir stage: {e}")))?;
+                    std::fs::copy(&src, &dst)
+                        .map_err(|e| PhonekitError::Io(format!("stage {rel}: {e}")))?;
+                    staged += 1;
+                }
+            }
+            if staged == 0 {
+                return Ok(None);
+            }
+            let tar_path = stage.join("bundle.tar");
+            let st = Command::new("tar")
+                .args(["-cf"])
+                .arg(&tar_path)
+                .arg("-C")
+                .arg(&stage)
+                .args(["home", "prefix"])
+                .status()
+                .map_err(|e| PhonekitError::Io(format!("spawn tar: {e}")))?;
+            if !st.success() {
+                return Err(PhonekitError::Io("tar create failed".to_string()));
+            }
+            let bundle = self.root.join(&secrets.bundle);
+            let mut cmd = Command::new("age");
+            cmd.arg("-e");
+            for r in &recipients {
+                cmd.arg("-R").arg(r);
+            }
+            cmd.arg("-o").arg(&bundle).arg(&tar_path);
+            let st = cmd
+                .status()
+                .map_err(|e| PhonekitError::Io(format!("spawn age: {e}")))?;
+            if !st.success() {
+                return Err(PhonekitError::Io("age encrypt failed".to_string()));
+            }
+            Ok(Some(bundle.display().to_string()))
+        })();
+        let _ = std::fs::remove_dir_all(&stage);
+        result
+    }
+
+    /// Generate `~/.ssh/phonekit-age.key` (+ pubkey into the root) on first
+    /// export when `age-keygen` is available.
+    fn ensure_phone_age_key(&self) {
+        let key = self.home.join(AGE_KEY_REL);
+        if key.is_file() {
+            return;
+        }
+        if let Some(parent) = key.parent() {
+            let _ = std::fs::create_dir_all(parent);
+            #[cfg(unix)]
+            set_mode(parent, 0o700);
+        }
+        if Command::new("age-keygen")
+            .arg("-o")
+            .arg(&key)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+        {
+            if let Ok(out) = Command::new("age-keygen").arg("-y").arg(&key).output() {
+                let pubdest = self.root.join("pubkeys/phone-age.pub");
+                if let Some(parent) = pubdest.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                let _ = std::fs::write(&pubdest, &out.stdout);
+            }
+        }
+    }
+
+    /// Machine-readable drift for `phonekit-mac doctor`.
+    pub fn status_json(&self, state: &BootstrapState) -> String {
+        let files_missing = state
+            .files
+            .iter()
+            .filter(|f| f.state == FileState::Missing)
+            .count();
+        let ok = state.files.iter().all(|f| f.state == FileState::Identical)
+            && state.missing_packages.is_empty()
+            && state.missing_repos.is_empty()
+            && state.down_files.is_empty()
+            && !state.secrets_pending;
+        serde_json::json!({
+            "ok": ok,
+            "drift": summarize_drift(state),
+            "files_missing": files_missing,
+            "missing_packages": state.missing_packages,
+            "missing_repos": state.missing_repos.iter().map(|r| r.name.clone()).collect::<Vec<_>>(),
+            "down_files": state.down_files,
+        })
+        .to_string()
+    }
+}
+
+fn copy_snapshot(src: &Path, dest: &Path) -> Result<(), PhonekitError> {
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| PhonekitError::Io(format!("mkdir {}: {e}", parent.display())))?;
+    }
+    std::fs::copy(src, dest).map_err(|e| {
+        PhonekitError::Io(format!(
+            "snapshot {} -> {}: {e}",
+            src.display(),
+            dest.display()
+        ))
+    })?;
+    Ok(())
+}
+
+fn record_of(path: &Path) -> Result<PathRecord, PhonekitError> {
+    let bytes = std::fs::read(path)
+        .map_err(|e| PhonekitError::Io(format!("read {}: {e}", path.display())))?;
+    Ok(PathRecord {
+        mode: mode_of(path).unwrap_or(0o644),
+        sha256: sha256_hex(&bytes),
+        size: bytes.len() as u64,
+    })
+}
+
+/// Recursive sorted walk collecting `(rel, abs)` regular files under
+/// `dir`, skipping symlinks and denylisted paths (dirs pruned).
+fn collect_files(dir: &Path, prefix: &str, deny: &[String], out: &mut Vec<(String, PathBuf)>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut entries: Vec<_> = rd.flatten().collect();
+    entries.sort_by_key(|e| e.file_name());
+    for entry in entries {
+        let Ok(ft) = entry.file_type() else {
+            continue;
+        };
+        if ft.is_symlink() {
+            continue; // storage/ and friends never followed
+        }
+        let name = entry.file_name().to_string_lossy().to_string();
+        let rel = if prefix.is_empty() {
+            name
+        } else {
+            format!("{prefix}/{name}")
+        };
+        if denied(&rel, deny) {
+            continue;
+        }
+        let path = entry.path();
+        if ft.is_dir() {
+            collect_files(&path, &rel, deny, out);
+        } else if ft.is_file() {
+            out.push((rel, path));
+        }
+    }
+}
+
+/// Existing snapshot-relative file keys (for orphan cleanup).
+fn collect_snapshot_files(root: &Path, dir: &Path, out: &mut Vec<String>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in rd.flatten() {
+        let path = entry.path();
+        let Ok(ft) = entry.file_type() else {
+            continue;
+        };
+        if ft.is_dir() {
+            collect_snapshot_files(root, &path, out);
+        } else if ft.is_file() {
+            if let Ok(rel) = path.strip_prefix(root) {
+                out.push(rel.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+}
+
+fn new_dotfiles(root: PathBuf) -> Dotfiles {
+    let h = home();
+    let p = prefix_dir(&h);
+    Dotfiles::new(root, h, p)
+}
+
+/// `phonekit bootstrap`: observe → plan → (print plan if dry-run, else apply).
+pub fn bootstrap(root: PathBuf, dry_run: bool) -> Result<(), PhonekitError> {
+    let d = new_dotfiles(root);
+    let manifest = d.load_manifest()?;
+    let paths = d.load_paths()?;
+    let state = d.observe(&manifest, &paths)?;
+    let steps = plan_bootstrap(&state);
+    if dry_run {
+        for s in &steps {
+            println!("{}", format_bootstrap_step(s));
+        }
+        return Ok(());
+    }
+    d.apply(&manifest, &steps)
+}
+
+/// `phonekit dotfiles status [--json]`.
+pub fn dotfiles_status(root: PathBuf, json: bool) -> Result<String, PhonekitError> {
+    let d = new_dotfiles(root);
+    let manifest = d.load_manifest()?;
+    let paths = d.load_paths()?;
+    let state = d.observe(&manifest, &paths)?;
+    if json {
+        Ok(d.status_json(&state))
+    } else {
+        Ok(summarize_drift(&state).join("\n"))
+    }
+}
+
+/// `phonekit dotfiles export`.
+pub fn dotfiles_export(root: PathBuf) -> Result<ExportReport, PhonekitError> {
+    let d = new_dotfiles(root);
+    let manifest = d.load_manifest()?;
+    d.export(&manifest)
+}
+
 pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(bytes);
@@ -652,5 +997,108 @@ mod tests {
     #[ignore = "live: needs `age` + tar and a real keypair"]
     fn restore_secrets_round_trip_live() {
         todo!("export bundle on a temp home, wipe keys, restore, compare")
+    }
+
+    #[test]
+    fn export_snapshots_home_respects_denylist_and_reviews() {
+        let (d, base) = temp_dotfiles("export");
+        std::fs::create_dir_all(d.home.join(".cargo")).expect("cargo dir");
+        std::fs::write(d.home.join(".cargo/config.toml"), "from-snapshot\n").expect("config");
+        std::fs::write(d.home.join(".bashrc"), "export EDITOR=hx\n").expect("bashrc");
+        std::fs::create_dir_all(d.home.join("target/debug")).expect("target dir");
+        std::fs::write(d.home.join("target/debug/x"), "junk").expect("target file");
+        std::fs::write(d.home.join("battery.log"), "log\n").expect("log");
+        std::fs::write(d.home.join(".cargo/credentials.toml"), "secret\n").expect("cred");
+        let m = d.load_manifest().expect("manifest");
+        let report = d.export(&m).expect("export");
+        assert!(!d.root.join("snapshot/home/target/debug/x").exists());
+        assert!(!d.root.join("snapshot/home/battery.log").exists());
+        assert!(!d
+            .root
+            .join("snapshot/home/.cargo/credentials.toml")
+            .exists());
+        let paths = d.load_paths().expect("paths after export");
+        assert!(paths.contains_key("home/.bashrc"));
+        assert!(paths.contains_key("home/.cargo/config.toml"));
+        assert!(
+            report
+                .review_lines
+                .iter()
+                .any(|l| l.starts_with("NEW home/.bashrc")),
+            "{:?}",
+            report.review_lines
+        );
+        std::fs::remove_file(d.home.join(".bashrc")).expect("rm bashrc");
+        let report2 = d.export(&m).expect("export2");
+        assert!(!d.root.join("snapshot/home/.bashrc").exists());
+        assert!(
+            report2
+                .review_lines
+                .iter()
+                .any(|l| l == "GONE home/.bashrc"),
+            "{:?}",
+            report2.review_lines
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn export_then_drift_then_apply_round_trip() {
+        let (d, base) = temp_dotfiles("roundtrip");
+        std::fs::create_dir_all(d.home.join(".cargo")).expect("cargo dir");
+        std::fs::write(d.home.join(".cargo/config.toml"), "live-A\n").expect("live");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(
+                d.home.join(".cargo/config.toml"),
+                std::fs::Permissions::from_mode(0o644),
+            )
+            .expect("chmod");
+        }
+        let m = d.load_manifest().expect("manifest");
+        d.export(&m).expect("export");
+        std::fs::write(d.home.join(".cargo/config.toml"), "live-B-drift\n").expect("drift");
+        let p = d.load_paths().expect("paths");
+        let st = d.observe(&m, &p).expect("observe");
+        let entry = st
+            .files
+            .iter()
+            .find(|f| f.target.ends_with(".cargo/config.toml"))
+            .expect("entry");
+        assert_eq!(entry.state, FileState::Different);
+        d.apply(
+            &m,
+            &[BootstrapStep::CopyFile {
+                source: entry.source.clone(),
+                target: entry.target.clone(),
+                mode: entry.mode,
+            }],
+        )
+        .expect("apply");
+        let st = d
+            .observe(&m, &d.load_paths().expect("paths"))
+            .expect("observe2");
+        let entry = st
+            .files
+            .iter()
+            .find(|f| f.target.ends_with(".cargo/config.toml"))
+            .expect("entry2");
+        assert_eq!(entry.state, FileState::Identical);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn status_json_reports_ok_and_missing_repo() {
+        let (d, base) = temp_dotfiles("status");
+        let m = d.load_manifest().expect("manifest");
+        let st = d
+            .observe(&m, &d.load_paths().expect("paths"))
+            .expect("observe");
+        let v: serde_json::Value = serde_json::from_str(&d.status_json(&st)).expect("json");
+        assert_eq!(v["ok"], serde_json::json!(false));
+        assert_eq!(v["files_missing"], serde_json::json!(1));
+        assert_eq!(v["missing_repos"], serde_json::json!(["crux"]));
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

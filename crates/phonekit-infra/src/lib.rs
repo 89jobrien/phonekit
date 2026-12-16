@@ -42,7 +42,10 @@ pub mod tiles;
 
 pub use bringup::bring_up;
 pub use config_store::{read_config, write_config};
-pub use dotfiles::{default_dotfiles_root, Dotfiles, Manifest, PathRecord, PathsManifest};
+pub use dotfiles::{
+    bootstrap, default_dotfiles_root, dotfiles_export, dotfiles_status, Dotfiles, ExportReport,
+    Manifest, PathRecord, PathsManifest,
+};
 pub use exif::{extract_exif, KamadakExifExtractor};
 pub use fs::{
     append_line, dir_total_bytes, hash_dupes, move_to_quarantine, rotate_if_large, scan,

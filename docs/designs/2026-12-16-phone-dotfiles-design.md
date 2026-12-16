@@ -257,6 +257,8 @@ fn ssh_phone_config() -> PathBuf;
 fn ssh_phone_output(remote: &str) -> String;
 fn ssh_phone(remote: &str) -> bool;
 fn provision_plan_lines(dotfiles: &Path, has_secrets: bool) -> Vec<String>;
+fn find_ndk_clang_in(roots: &[PathBuf]) -> Option<PathBuf>;
+fn android_ndk_clang() -> Option<PathBuf>;
 fn ensure_authorized_key_at(path: &Path, pubkey_line: &str) -> bool;
 fn ensure_authorized_key(pubkey_line: &str) -> bool;
 fn shred_dir(dir: &Path);
@@ -272,7 +274,7 @@ New CLI surface: `phonekit bootstrap [--dry-run] [--from DIR]`;
 
 1. **Converge**: manifest + paths + live probes → `observe` → `plan_bootstrap` → infra executor performs each step (`pkg install -y`, `termux-setup-storage`, atomic copies with `.dotfiles-bak`, `age` decrypt restore, `git clone`, `down` removal, `bring_up()`).
 2. **Capture**: live $HOME walk (denylist applied, `storage/` not followed, credentials excluded to secrets) → snapshot tree + regenerated `paths.toml` + `packages.txt` → review-gate lines vs previous `paths.toml` → human reviews and commits from the Mac.
-3. **Provision**: Mac rsyncs checkout → decrypts `secrets.age` locally (escrow key `$PHONEKIT_AGE_KEY` or `~/.config/phonekit/age.key`) → stages 0700 tempdir → pushes ssh/cargo/host keys over SSH, ensures phone pubkey in Mac `authorized_keys`, shreds stage → remote `bootstrap.sh` (packages incl. rust, phonekit clone/release-build if absent) → remote `phonekit bootstrap` → `doctor` verifies including dotfiles drift.
+3. **Provision**: Mac cross-compiles phonekit (`--target aarch64-linux-android`, NDK clang linker — on-phone cargo build is broken with Termux rustc 1.100.1, see AGENTS.md) → rsyncs checkout + binary artefact (`phonekit-bin`, untracked) → decrypts `secrets.age` locally (escrow key `$PHONEKIT_AGE_KEY` or `~/.config/phonekit/age.key`) → stages 0700 tempdir → pushes ssh/cargo/host keys over SSH, ensures phone pubkey in Mac `authorized_keys`, shreds stage → remote `bootstrap.sh` (packages incl. rust; installs the `phonekit-bin` artefact to `$PREFIX/bin`) → remote `phonekit bootstrap` → `doctor` verifies including dotfiles drift.
 
 ## Hexagonal Boundaries
 
@@ -285,7 +287,7 @@ New CLI surface: `phonekit bootstrap [--dry-run] [--from DIR]`;
 - Android-app installs/config (Termux:API/Boot/APK set, Tailscale, Syncthing, OwnTracks, GPS Logger) — printed/probed checklist only
 - Symlink-based apply; config templating (private repo carries real values)
 - Deleting live-only or GONE files at apply time (report-only; convergence is additive)
-- Fixing `deploy()`'s debug build or `status`'s hard-coded `syncthing` runit probe
+- Fixing `deploy()` (debug build, on-phone cargo — broken with Termux rustc 1.100.1 per AGENTS.md; `provision` cross-compiles on the Mac instead) or `status`'s hard-coded `syncthing` runit probe
 - Cross-architecture/device restore guarantees (target: this Galaxy S25 class; toolchain dirs excluded by design)
 - New Cargo dependencies (`age`/`tar`/`git`/`pkg` are runtime binaries)
 

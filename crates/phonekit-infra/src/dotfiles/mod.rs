@@ -1089,6 +1089,23 @@ mod tests {
     }
 
     #[test]
+    fn seed_manifest_and_paths_parse_and_sources_exist() {
+        let seed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dotfiles-seed");
+        let d = Dotfiles::new(seed.clone(), seed.clone(), seed.clone());
+        let m = d.load_manifest().expect("seed manifest parses");
+        assert!(!m.deny.is_empty());
+        assert!(m.secrets.is_some());
+        let p = d.load_paths().expect("seed paths parse");
+        assert!(!p.is_empty());
+        for key in p.keys() {
+            assert!(
+                seed.join("snapshot").join(key).is_file(),
+                "seed snapshot source missing: {key}"
+            );
+        }
+    }
+
+    #[test]
     fn status_json_reports_ok_and_missing_repo() {
         let (d, base) = temp_dotfiles("status");
         let m = d.load_manifest().expect("manifest");

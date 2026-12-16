@@ -1,0 +1,13 @@
+# Seed essentials; refreshed on-device by `phonekit dotfiles export`
+# (apt-mark showmanual). Keep age for secrets restore.
+rust
+clang
+git
+openssh
+rsync
+curl
+termux-services
+termux-api
+runit
+age
+helix

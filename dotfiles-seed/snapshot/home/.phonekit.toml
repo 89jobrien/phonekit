@@ -1,0 +1,4 @@
+# Replace with real values in the private phone-dotfiles repo before first provision.
+device_name = "Galaxy S25"
+serve_addr = "100.TAILNET.IP:8399"
+tile_fetch_enabled = true

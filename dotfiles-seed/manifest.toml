@@ -1,0 +1,35 @@
+# phone-dotfiles manifest (seed copy; private repo is canonical).
+# Deny rules: "dir/" prefix, "*.ext" suffix, else exact $HOME-relative path.
+deny = [
+  "target/",
+  ".cargo/registry/",
+  ".cargo/git/",
+  ".cargo/credentials.toml",
+  ".rustup/",
+  "thumb-cache/",
+  "tile-cache/",
+  ".cache/",
+  "*.log",
+  "*.db",
+  "*.db-wal",
+  "*.db-shm",
+  "storage/",
+]
+
+checklist = [
+  "Install matched F-Droid set: Termux, Termux:API, Termux:Boot",
+  "Sign in to Tailscale (Android app)",
+  "Pair Syncthing-android folders (DCIM, notes, gps-logger)",
+  "Configure OwnTracks endpoint to the Mac ingest (port 8401)",
+  "Set Termux + Tailscale + Syncthing battery usage to Unrestricted",
+]
+
+[[repos]]
+name = "phonekit"
+url = "https://github.com/89jobrien/phonekit"
+path = "phonekit"
+branch = "develop"
+
+[secrets]
+bundle = "secrets.age"
+pubkey = "pubkeys/phone-age.pub"

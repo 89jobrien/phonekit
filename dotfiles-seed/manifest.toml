@@ -16,6 +16,21 @@ deny = [
   "storage/",
   # repo clones restore via [[repos]], not snapshot
   "phonekit/",
+  "phone-dotfiles/",
+  # derived cargo state: toolchain reinstalls, cache re-downloads
+  ".cargo/bin/",
+  ".cargo/.global-cache",
+  ".cargo/.package-cache",
+  ".cargo/.package-cache-mutate",
+  ".cargo/.crates.toml",
+  ".cargo/.crates2.json",
+  # transient / backup junk
+  "*.dotfiles-bak",
+  "clipboard.txt",
+  "downloads/",
+  # private key material belongs in secrets.age ONLY (never plaintext snapshot)
+  ".ssh/phonekit-age.key",
+  ".ssh/id_ed25519",
 ]
 
 checklist = [

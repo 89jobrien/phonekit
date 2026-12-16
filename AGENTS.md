@@ -64,6 +64,12 @@ Tailnet toolkit for a phone in an RV: Rust daemon/CLI for Termux on Android
   the Mac (no GUI app to install the DNS redirect) — use the tailnet IP or
   localhost. SOCKS proxy is `localhost:1055`.
 - Phone SSH: `ssh -F ~/.tailscale/config/ssh-phone-config phone`.
+- `phonekit-mac` has ONE canonical install: `~/.cargo/bin/phonekit-mac`
+  (written by `taskit install`). `~/.local/bin` and `~/.tailscale/bin`
+  entries are symlinks to it, and the SwiftBar plugin execs that path
+  directly. Never copy the binary to another path: on 2026-12-16 a stale
+  copy silently pinned SwiftBar to a pre-fix build that reported the
+  phone DOWN while the direct tailnet path was healthy.
 - Termux services are supervised by `runsvdir $PREFIX/var/service`
   (termux-services). They die when the Termux uid is killed (Samsung app
   freezer) — keep Termux foregrounded while working remotely, and revive

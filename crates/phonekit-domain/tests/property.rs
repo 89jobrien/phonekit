@@ -184,6 +184,14 @@ proptest! {
     }
 
     #[test]
+    fn prop_parse_last_gpx_point_returns_in_range(text in ".*") {
+        if let Some(fix) = parse_last_gpx_point(&text) {
+            prop_assert!((-90.0..=90.0).contains(&fix.lat));
+            prop_assert!((-180.0..=180.0).contains(&fix.lon));
+        }
+    }
+
+    #[test]
     fn prop_parse_last_gpx_point_takes_last(
         first in (-85.0..85.0f64, -180.0..180.0f64),
         last in (-85.0..85.0f64, -180.0..180.0f64),

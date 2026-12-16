@@ -23,6 +23,12 @@ pub fn parse_last_gpx_point(text: &str) -> Option<LocationFix> {
     };
     let lat = attr("lat")?;
     let lon = attr("lon")?;
+    // f64 parsing accepts "inf"/"NaN"/overflowing exponents ("-79.e3100"),
+    // so range-check like parse_termux_location does. Found by fuzzing
+    // (crash-450cee27): a non-finite fix poisons distance/geo math.
+    if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+        return None;
+    }
     let time = segment
         .split("<time>")
         .nth(1)
@@ -311,4 +317,18 @@ pub fn geofence_transition(
 /// GPS-jitter miles to the odometer and bloat the history file.
 pub fn is_duplicate_fix(prev: &LocationFix, cur: &LocationFix) -> bool {
     haversine_mi(prev.lat, prev.lon, cur.lat, cur.lon) * 1609.344 < 30.48
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Fuzz crash 450cee27: `"-79.e3100"` parses as an overflowing f64
+    /// (infinity). The parser must reject non-finite/out-of-range coords.
+    #[test]
+    fn parse_last_gpx_point_rejects_non_finite_coords() {
+        let crash = r#"<gpx><trk><trksegpt l><trkpt lat="T12:00:00Z</time></trk<g<gpx><trkM><px><trk><trkseg><trkpt lat="gpx3026-12-12T00:></rk><trkseg><trkpt lat="34.4900" lon="-79.e3100"x>
+"#;
+        assert_eq!(parse_last_gpx_point(crash), None);
+    }
 }

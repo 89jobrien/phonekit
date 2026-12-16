@@ -7,7 +7,9 @@
 //! `~/.phonekit.toml`, which would silently detach a symlink.
 
 use crate::*;
-use phonekit_domain::services::dotfiles::{BootstrapState, FileEntry, FileState, RepoSpec};
+use phonekit_domain::services::dotfiles::{
+    format_bootstrap_step, BootstrapState, BootstrapStep, FileEntry, FileState, RepoSpec,
+};
 use phonekit_domain::PhonekitError;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -18,6 +20,25 @@ pub const DEFAULT_DOTFILES_DIRNAME: &str = "phone-dotfiles";
 const PACKAGES_FILE: &str = "packages.txt";
 const PATHS_FILE: &str = "paths.toml";
 const SNAPSHOT_DIR: &str = "snapshot";
+/// Phone age key, also carried inside `secrets.age` for phone-side restore.
+const AGE_KEY_REL: &str = ".ssh/phonekit-age.key";
+
+/// Key material carried in `secrets.age`, as staging-relative paths
+/// (`stage/home/…`, `stage/prefix/…` inside the tar).
+const SECRET_HOME_FILES: &[&str] = &[
+    ".ssh/id_ed25519",
+    ".ssh/id_ed25519.pub",
+    ".ssh/phonekit-age.key",
+    ".cargo/credentials.toml",
+];
+const SECRET_PREFIX_FILES: &[&str] = &[
+    "etc/ssh/ssh_host_ed25519_key",
+    "etc/ssh/ssh_host_ed25519_key.pub",
+    "etc/ssh/ssh_host_rsa_key",
+    "etc/ssh/ssh_host_rsa_key.pub",
+    "etc/ssh/ssh_host_ecdsa_key",
+    "etc/ssh/ssh_host_ecdsa_key.pub",
+];
 
 fn default_main_branch() -> String {
     "main".to_string()
@@ -226,6 +247,158 @@ impl Dotfiles {
         set_mode(&tmp, mode);
         std::fs::rename(&tmp, target)
             .map_err(|e| PhonekitError::Io(format!("rename {}: {e}", target.display())))
+    }
+}
+
+impl Dotfiles {
+    /// Execute a plan, printing each step first (dry-run parity).
+    /// `BringUp` delegates to `bring_up()`. Convergent-only: never deletes
+    /// live files (a `GONE` path is reported by export, not removed here).
+    pub fn apply(&self, manifest: &Manifest, steps: &[BootstrapStep]) -> Result<(), PhonekitError> {
+        for step in steps {
+            println!("{}", format_bootstrap_step(step));
+            match step {
+                BootstrapStep::InstallPackages(pkgs) => {
+                    let status = Command::new("pkg")
+                        .arg("install")
+                        .arg("-y")
+                        .args(pkgs)
+                        .status()
+                        .map_err(|e| PhonekitError::Io(format!("spawn pkg: {e}")))?;
+                    if !status.success() {
+                        return Err(PhonekitError::Io(format!(
+                            "pkg install failed ({} package(s))",
+                            pkgs.len()
+                        )));
+                    }
+                }
+                BootstrapStep::SetupStorage => {
+                    let status = Command::new("termux-setup-storage").status().map_err(|e| {
+                        PhonekitError::Io(format!("spawn termux-setup-storage: {e}"))
+                    })?;
+                    if !status.success() {
+                        return Err(PhonekitError::Io("termux-setup-storage failed".to_string()));
+                    }
+                }
+                BootstrapStep::CopyFile {
+                    source,
+                    target,
+                    mode,
+                } => Self::copy_file(source, target, *mode)?,
+                BootstrapStep::RestoreSecrets => self.restore_secrets(manifest)?,
+                BootstrapStep::CloneRepo(spec) => {
+                    let dest = self.home.join(&spec.path);
+                    if dest.join(".git").is_dir() {
+                        continue;
+                    }
+                    if let Some(parent) = dest.parent() {
+                        std::fs::create_dir_all(parent).map_err(|e| {
+                            PhonekitError::Io(format!("mkdir {}: {e}", parent.display()))
+                        })?;
+                    }
+                    let status = Command::new("git")
+                        .args(["clone", "-b", &spec.branch, &spec.url])
+                        .current_dir(dest.parent().expect("parent"))
+                        .arg(&dest)
+                        .status()
+                        .map_err(|e| PhonekitError::Io(format!("spawn git clone: {e}")))?;
+                    if !status.success() {
+                        return Err(PhonekitError::Io(format!("git clone {} failed", spec.url)));
+                    }
+                }
+                BootstrapStep::RemoveDownFile(unit) => {
+                    let down = self.prefix.join("var/service").join(unit).join("down");
+                    match std::fs::remove_file(&down) {
+                        Ok(()) => {}
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                        Err(e) => {
+                            return Err(PhonekitError::Io(format!(
+                                "remove {}: {e}",
+                                down.display()
+                            )))
+                        }
+                    }
+                }
+                BootstrapStep::BringUp => crate::bring_up()?,
+                BootstrapStep::PrintChecklist(items) => {
+                    for item in items {
+                        println!("  - {item}");
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Decrypt `secrets.age` with the phone age key into a temp staging dir
+    /// and copy key material home. Primary restore is Mac-side
+    /// (`phonekit-mac provision`, escrow key); this path needs the phone
+    /// key already present (partial-loss case).
+    pub fn restore_secrets(&self, manifest: &Manifest) -> Result<(), PhonekitError> {
+        let secrets = manifest
+            .secrets
+            .as_ref()
+            .ok_or_else(|| PhonekitError::Io("manifest has no [secrets] section".to_string()))?;
+        let bundle = self.root.join(&secrets.bundle);
+        let key = self.home.join(AGE_KEY_REL);
+        if !key.is_file() {
+            return Err(PhonekitError::Io(format!(
+                "age key {} missing; restore via `phonekit-mac provision` \
+                 (Mac escrow key) or place the key first",
+                key.display()
+            )));
+        }
+        let stage =
+            std::env::temp_dir().join(format!("phonekit-dotfiles-restore-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&stage);
+        std::fs::create_dir_all(&stage)
+            .map_err(|e| PhonekitError::Io(format!("mkdir {}: {e}", stage.display())))?;
+        #[cfg(unix)]
+        set_mode(&stage, 0o700);
+        let tar_path = stage.join("bundle.tar");
+        let result = (|| {
+            let st = Command::new("age")
+                .args(["-d", "-i"])
+                .arg(&key)
+                .arg("-o")
+                .arg(&tar_path)
+                .arg(&bundle)
+                .status()
+                .map_err(|e| PhonekitError::Io(format!("spawn age: {e}")))?;
+            if !st.success() {
+                return Err(PhonekitError::Io(format!(
+                    "age decrypt failed for {}",
+                    bundle.display()
+                )));
+            }
+            let st = Command::new("tar")
+                .args(["-xf"])
+                .arg(&tar_path)
+                .arg("-C")
+                .arg(&stage)
+                .status()
+                .map_err(|e| PhonekitError::Io(format!("spawn tar: {e}")))?;
+            if !st.success() {
+                return Err(PhonekitError::Io("tar extract failed".to_string()));
+            }
+            for rel in SECRET_HOME_FILES {
+                let src = stage.join("home").join(rel);
+                if src.is_file() {
+                    let mode = if rel.ends_with(".pub") { 0o644 } else { 0o600 };
+                    Self::copy_file(&src, &self.home.join(rel), mode)?;
+                }
+            }
+            for rel in SECRET_PREFIX_FILES {
+                let src = stage.join("prefix").join(rel);
+                if src.is_file() {
+                    let mode = if rel.ends_with(".pub") { 0o644 } else { 0o600 };
+                    Self::copy_file(&src, &self.prefix.join(rel), mode)?;
+                }
+            }
+            Ok(())
+        })();
+        let _ = std::fs::remove_dir_all(&stage);
+        result
     }
 }
 
@@ -444,5 +617,40 @@ mod tests {
         assert!(base.join("deep/dst.dotfiles-bak").exists());
         let _ = d;
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn apply_copies_files_and_removes_down() {
+        let (d, base) = temp_dotfiles("apply");
+        let m = d.load_manifest().expect("manifest");
+        d.apply(
+            &m,
+            &[BootstrapStep::CopyFile {
+                source: d.root.join("snapshot/home/.cargo/config.toml"),
+                target: d.home.join(".cargo/config.toml"),
+                mode: 0o644,
+            }],
+        )
+        .expect("apply copy");
+        assert_eq!(
+            std::fs::read_to_string(d.home.join(".cargo/config.toml")).expect("target"),
+            "from-snapshot\n"
+        );
+        let down = d.prefix.join("var/service/phonekit-watch/down");
+        std::fs::create_dir_all(down.parent().expect("parent")).expect("mkdir");
+        std::fs::write(&down, "").expect("down");
+        d.apply(
+            &m,
+            &[BootstrapStep::RemoveDownFile("phonekit-watch".to_string())],
+        )
+        .expect("apply down");
+        assert!(!down.exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    #[ignore = "live: needs `age` + tar and a real keypair"]
+    fn restore_secrets_round_trip_live() {
+        todo!("export bundle on a temp home, wipe keys, restore, compare")
     }
 }

@@ -12,8 +12,10 @@ Do these once on a fresh phone before provisioning:
    (signatures must match; the Play-store Termux:API stub does not work).
 2. Sign in to Tailscale (Android app).
 3. In Termux: `pkg install openssh`, paste the Mac SSH public key into
-   `~/.ssh/authorized_keys` (see `snapshot/home/.ssh/authorized_keys`),
-   start sshd (`sv-enable sshd` or run `sshd`).
+   `~/.ssh/authorized_keys`, start sshd (`sv-enable sshd` or run `sshd`).
+   Both `authorized_keys` and `~/.phonekit.toml` are operator-owned: they are
+   captured by `phonekit dotfiles export`, never seeded as placeholders
+   (applying a placeholder over a live file locks you out).
 4. Pair Syncthing-android folders (DCIM, notes, gps-logger) and configure
    OwnTracks (endpoint: Mac ingest, port 8401) and GPS Logger export.
 5. Set battery usage to **Unrestricted** for Termux, Tailscale, and

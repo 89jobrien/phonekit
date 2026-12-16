@@ -1,5 +1,6 @@
-"home/.phonekit.toml" = { mode = 384, sha256 = "78030b0f00cd63f67d84cecfee6d1217ba889ea28c98d5395331c6af82a60bcb", size = 174 }
-"home/.ssh/authorized_keys" = { mode = 384, sha256 = "163471ce8ead9f049b9384be68d64e5916f6aa8b3ef248d0e8e15431409139a0", size = 57 }
+# Operator-owned files (.phonekit.toml, .ssh/authorized_keys) are deliberately
+# NOT seeded: placeholders applied over live files would clobber real config.
+# They enter the snapshot via `phonekit dotfiles export` from the live phone.
 "home/.termux/boot/phonekit.sh" = { mode = 493, sha256 = "0d82a5e4c623ab2711f1fd5512d0c17feb986372c7e215d5295ff518d6d3e10a", size = 141 }
 "prefix/var/service/phonekit-watch/run" = { mode = 493, sha256 = "3d2bcce0f463d31e8dcf4bf3f7a0acb37e349bbc74b9290ea84216f474c93edc", size = 66 }
 "prefix/var/service/phonekit-serve/run" = { mode = 493, sha256 = "d318484ddbf6cd410ec80552007fabc51fe2165a38ef29d9a54d04e49eabfe58", size = 66 }

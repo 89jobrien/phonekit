@@ -16,7 +16,7 @@ use phonekit_infra as infra;
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
-const USAGE: &str = "usage: phonekit <battery|log-battery|watch|serve|up|clip|dedupe|rename-photos|index-photos|netinfo|storage-report|qr|gitbackup|logship|bwtest|status|clean|location|gps-poll>";
+const USAGE: &str = "usage: phonekit <battery|log-battery|watch|serve|up|bootstrap|dotfiles|clip|dedupe|rename-photos|index-photos|netinfo|storage-report|qr|gitbackup|logship|bwtest|status|clean|location|gps-poll>";
 
 fn battery_log_path() -> PathBuf {
     infra::home().join("battery.log")
@@ -242,6 +242,46 @@ fn run_rename_photos(args: &[String]) -> Result<(), domain::PhonekitError> {
     Ok(())
 }
 
+fn dotfiles_root_arg(args: &[String]) -> PathBuf {
+    args.iter()
+        .position(|a| a == "--from")
+        .and_then(|i| args.get(i + 1))
+        .map(PathBuf::from)
+        .unwrap_or_else(infra::dotfiles::default_dotfiles_root)
+}
+
+fn run_bootstrap(args: &[String]) -> Result<(), domain::PhonekitError> {
+    let dry_run = args.iter().any(|a| a == "--dry-run");
+    infra::bootstrap(dotfiles_root_arg(args), dry_run)
+}
+
+fn run_dotfiles(args: &[String]) -> Result<(), domain::PhonekitError> {
+    match args.get(2).map(|s| s.as_str()) {
+        Some("status") => {
+            let json = args.iter().any(|a| a == "--json");
+            println!("{}", infra::dotfiles_status(dotfiles_root_arg(args), json)?);
+            Ok(())
+        }
+        Some("export") => {
+            let report = infra::dotfiles_export(dotfiles_root_arg(args))?;
+            for path in &report.written {
+                println!("exported {path}");
+            }
+            for line in &report.review_lines {
+                println!("{line}");
+            }
+            if !report.review_lines.is_empty() {
+                println!("review snapshot changes, then commit from the Mac");
+            }
+            Ok(())
+        }
+        _ => {
+            println!("usage: phonekit dotfiles <status|export> [--from DIR] [--json]");
+            Ok(())
+        }
+    }
+}
+
 fn run() -> Result<(), domain::PhonekitError> {
     let args: Vec<String> = std::env::args().collect();
     let cmd = args.get(1).cloned().unwrap_or_default();
@@ -259,6 +299,8 @@ fn run() -> Result<(), domain::PhonekitError> {
         "watch" => run_watch(),
         "serve" => infra::serve(),
         "up" => infra::bring_up(),
+        "bootstrap" => run_bootstrap(&args),
+        "dotfiles" => run_dotfiles(&args),
         "clip" => run_clip(&args),
         "dedupe" => run_dedupe(&args),
         "rename-photos" => run_rename_photos(&args),

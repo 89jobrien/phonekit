@@ -210,6 +210,21 @@ fn doctor() -> bool {
     })()
     .unwrap_or(false);
     all &= check("syncthing (Mac)", syncthing_ok, "REST ping");
+    let dotfiles_state = (|| -> Option<bool> {
+        let out = ssh_phone_output("phonekit dotfiles status --json");
+        let v: serde_json::Value = serde_json::from_str(&out).ok()?;
+        v["ok"].as_bool()
+    })();
+    let dotfiles_detail = match dotfiles_state {
+        Some(true) => "in sync",
+        Some(false) => "drift (run phonekit-mac provision)",
+        None => "unavailable (phonekit missing? run provision)",
+    };
+    all &= check(
+        "phone dotfiles",
+        dotfiles_state == Some(true),
+        dotfiles_detail,
+    );
     println!(
         "{}",
         if all {
@@ -406,6 +421,360 @@ fn deploy() -> bool {
         .unwrap_or(false);
     println!("deployed (ok={ok})");
     ok
+}
+
+fn ssh_phone_config() -> PathBuf {
+    home().join(".tailscale/config/ssh-phone-config")
+}
+
+fn ssh_phone_output(remote: &str) -> String {
+    run_output(
+        "ssh",
+        &[
+            "-F",
+            &ssh_phone_config().display().to_string(),
+            "phone",
+            remote,
+        ],
+    )
+}
+
+fn ssh_phone(remote: &str) -> bool {
+    Command::new("ssh")
+        .args([
+            "-F",
+            &ssh_phone_config().display().to_string(),
+            "phone",
+            remote,
+        ])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+/// Find `<ndk>/toolchains/llvm/prebuilt/<host>/bin/aarch64-linux-android24-clang`
+/// under any of `roots` (an NDK dir, an SDK `ndk/` dir, or an SDK root).
+/// Deterministic: roots in order, directory walk sorted by file name.
+fn find_ndk_clang_in(roots: &[PathBuf]) -> Option<PathBuf> {
+    fn walk(dir: &std::path::Path, depth: u32) -> Option<PathBuf> {
+        if depth == 0 {
+            return None;
+        }
+        let mut entries: Vec<_> = std::fs::read_dir(dir).ok()?.flatten().collect();
+        entries.sort_by_key(|e| e.file_name());
+        for e in entries {
+            let path = e.path();
+            if path.is_dir() {
+                if let Some(found) = walk(&path, depth - 1) {
+                    return Some(found);
+                }
+            } else if e.file_name() == "aarch64-linux-android24-clang" {
+                return Some(path);
+            }
+        }
+        None
+    }
+    roots.iter().find_map(|r| walk(r, 8))
+}
+
+/// NDK clang search roots: `$ANDROID_NDK_HOME`, `$ANDROID_HOME/ndk`,
+/// default SDK locations on macOS/Linux.
+fn android_ndk_clang() -> Option<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(v) = std::env::var_os("ANDROID_NDK_HOME") {
+        roots.push(PathBuf::from(v));
+    }
+    if let Some(v) = std::env::var_os("ANDROID_HOME") {
+        let sdk = PathBuf::from(v);
+        roots.push(sdk.join("ndk"));
+        roots.push(sdk);
+    }
+    roots.push(home().join("Library/Android/sdk/ndk"));
+    roots.push(home().join("Library/Android/sdk"));
+    roots.push(home().join("Android/Sdk/ndk"));
+    find_ndk_clang_in(&roots)
+}
+
+/// Pure provision plan rendering (dry-run + unit-tested shape).
+fn provision_plan_lines(dotfiles: &std::path::Path, has_secrets: bool) -> Vec<String> {
+    let ssh_arg = format!("ssh -F {}", ssh_phone_config().display());
+    let mut lines = vec![
+        "cargo build --release --target aarch64-linux-android -p phonekit (Mac cross-compile; NDK clang linker)"
+            .to_string(),
+        format!("rsync -av -e '{ssh_arg}' <cross-artefact> phone:phone-dotfiles/phonekit-bin"),
+        format!(
+            "rsync -av --exclude .git -e '{ssh_arg}' {}/ phone:phone-dotfiles/",
+            dotfiles.display()
+        ),
+    ];
+    if has_secrets {
+        lines.push(
+            "age -d -i ~/.config/phonekit/age.key secrets.age -> stage 0700 tempdir".to_string(),
+        );
+        lines.push(format!(
+            "rsync -av -e '{ssh_arg}' <stage>/home/.ssh/ phone:.ssh/ && \
+             rsync -av -e '{ssh_arg}' <stage>/home/.cargo/ phone:.cargo/ && \
+             rsync -av -e '{ssh_arg}' <stage>/prefix/etc/ssh/ \
+             phone:/data/data/com.termux/files/usr/etc/ssh/"
+        ));
+        lines.push("ensure phone pubkey in ~/.ssh/authorized_keys; shred stage".to_string());
+    }
+    lines.push("ssh phone 'sh ~/phone-dotfiles/bootstrap.sh'".to_string());
+    lines.push("ssh phone 'phonekit bootstrap'".to_string());
+    lines.push("phonekit-mac doctor".to_string());
+    lines
+}
+
+/// Append `pubkey_line` to the authorized_keys file at `path` if absent.
+fn ensure_authorized_key_at(path: &std::path::Path, pubkey_line: &str) -> bool {
+    let line = pubkey_line.trim();
+    if line.is_empty() {
+        return false;
+    }
+    let existing = std::fs::read_to_string(path).unwrap_or_default();
+    if existing.lines().any(|l| l.trim() == line) {
+        return true;
+    }
+    if let Some(parent) = path.parent() {
+        if std::fs::create_dir_all(parent).is_err() {
+            return false;
+        }
+    }
+    let mut text = existing;
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.push_str(line);
+    text.push('\n');
+    if std::fs::write(path, text).is_err() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+    }
+    true
+}
+
+fn ensure_authorized_key(pubkey_line: &str) -> bool {
+    ensure_authorized_key_at(&home().join(".ssh/authorized_keys"), pubkey_line)
+}
+
+/// Best-effort overwrite-then-remove of every file under `dir`.
+fn shred_dir(dir: &std::path::Path) {
+    fn walk(p: &std::path::Path) {
+        if let Ok(rd) = std::fs::read_dir(p) {
+            for e in rd.flatten() {
+                let path = e.path();
+                if path.is_dir() {
+                    walk(&path);
+                } else if let Ok(meta) = std::fs::metadata(&path) {
+                    let zeros = vec![0u8; meta.len() as usize];
+                    let _ = std::fs::write(&path, zeros);
+                }
+            }
+        }
+    }
+    walk(dir);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Mac-driven primary restore: push the dotfiles checkout, decrypt and
+/// push secrets (dual-recipient bundle; Mac escrow key), run remote
+/// bootstrap, verify with doctor. `--dry-run` prints the plan only.
+fn provision(dotfiles_arg: Option<&str>, dry_run: bool) -> bool {
+    let dir = dotfiles_arg
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join("dev/phone-dotfiles"));
+    let manifest =
+        phonekit_infra::dotfiles::Dotfiles::new(dir.clone(), home(), dir.clone()).load_manifest();
+    let manifest = match manifest {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!(
+                "provision: cannot load {}: {e}",
+                dir.join("manifest.toml").display()
+            );
+            return false;
+        }
+    };
+    let has_secrets = manifest
+        .secrets
+        .as_ref()
+        .map(|s| !s.bundle.is_empty() && dir.join(&s.bundle).is_file())
+        .unwrap_or(false);
+    let lines = provision_plan_lines(&dir, has_secrets);
+    if dry_run {
+        for l in &lines {
+            println!("dry-run: {l}");
+        }
+        return true;
+    }
+    if phone_peer_online() != Some(true) {
+        eprintln!("provision: phone peer not online on the tailnet");
+        return false;
+    }
+    if !ssh_phone("true") {
+        eprintln!(
+            "provision: ssh phone failed — finish phase 0 (openssh + Mac pubkey in \
+             ~/.ssh/authorized_keys on the phone; see phone-dotfiles README)"
+        );
+        return false;
+    }
+    let ssh_arg = format!("ssh -F {}", ssh_phone_config().display());
+    // Cross-compile on the Mac: on-phone rustc build is broken with
+    // Termux rustc 1.100.1 (see AGENTS.md). Fail before touching the phone.
+    let clang = match android_ndk_clang() {
+        Some(c) => c,
+        None => {
+            eprintln!(
+                "provision: Android NDK clang not found (install NDK r26+ under \
+                 ~/Library/Android/sdk/ndk or set ANDROID_NDK_HOME)"
+            );
+            return false;
+        }
+    };
+    let phonekit_src = home().join("dev/phonekit");
+    let mut build = Command::new("cargo");
+    build
+        .current_dir(&phonekit_src)
+        .args([
+            "build",
+            "--release",
+            "--target",
+            "aarch64-linux-android",
+            "-p",
+            "phonekit",
+        ])
+        .env("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", &clang)
+        .env("CC_aarch64_linux_android", &clang);
+    let ar = clang.with_file_name("llvm-ar");
+    if ar.is_file() {
+        build.env("AR_aarch64_linux_android", &ar);
+    }
+    let build_ok = build.status().map(|s| s.success()).unwrap_or(false);
+    let artefact = phonekit_src.join("target/aarch64-linux-android/release/phonekit");
+    if !build_ok || !artefact.is_file() {
+        eprintln!("provision: cross-compile failed (rustup target add aarch64-linux-android?)");
+        return false;
+    }
+    let rsync_ok = Command::new("rsync")
+        .args([
+            "-av",
+            "--exclude",
+            ".git",
+            "-e",
+            &ssh_arg,
+            &format!("{}/", dir.display()),
+            "phone:phone-dotfiles/",
+        ])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if !rsync_ok {
+        eprintln!("provision: rsync of dotfiles failed");
+        return false;
+    }
+    let bin_ok = Command::new("rsync")
+        .args([
+            "-av",
+            "-e",
+            &ssh_arg,
+            &artefact.display().to_string(),
+            "phone:phone-dotfiles/phonekit-bin",
+        ])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if !bin_ok {
+        eprintln!("provision: binary artefact push failed");
+        return false;
+    }
+    if has_secrets {
+        let bundle_rel = manifest
+            .secrets
+            .as_ref()
+            .map(|s| s.bundle.clone())
+            .unwrap_or_default();
+        let age_key = std::env::var_os("PHONEKIT_AGE_KEY")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home().join(".config/phonekit/age.key"));
+        if !age_key.is_file() {
+            eprintln!(
+                "provision: escrow age key missing at {} (generate: age-keygen -o ~/.config/phonekit/age.key; commit only the .pub)",
+                age_key.display()
+            );
+            return false;
+        }
+        let stage = std::env::temp_dir().join(format!("phonekit-provision-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&stage);
+        if std::fs::create_dir_all(stage.join("home/.ssh")).is_err() {
+            return false;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let _ = std::fs::set_permissions(&stage, std::fs::Permissions::from_mode(0o700));
+        }
+        let tar_path = stage.join("bundle.tar");
+        let decrypt_ok = Command::new("age")
+            .args(["-d", "-i"])
+            .arg(&age_key)
+            .arg("-o")
+            .arg(&tar_path)
+            .arg(dir.join(&bundle_rel))
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        let extract_ok = decrypt_ok
+            && Command::new("tar")
+                .args(["-xf"])
+                .arg(&tar_path)
+                .arg("-C")
+                .arg(&stage)
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+        if !extract_ok {
+            eprintln!("provision: secrets decrypt/extract failed (age + tar required)");
+            shred_dir(&stage);
+            return false;
+        }
+        let push = |local: &str, remote: &str| {
+            Command::new("rsync")
+                .args(["-av", "-e", &ssh_arg, local, remote])
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+        };
+        let ssh_stage = stage.join("home/.ssh/");
+        let cargo_stage = stage.join("home/.cargo/");
+        let host_stage = stage.join("prefix/etc/ssh/");
+        let pushed = push(&ssh_stage.display().to_string(), "phone:.ssh/")
+            && push(&cargo_stage.display().to_string(), "phone:.cargo/")
+            && push(
+                &host_stage.display().to_string(),
+                "phone:/data/data/com.termux/files/usr/etc/ssh/",
+            );
+        let pubkey =
+            std::fs::read_to_string(stage.join("home/.ssh/id_ed25519.pub")).unwrap_or_default();
+        let key_ok = ensure_authorized_key(pubkey.trim());
+        shred_dir(&stage);
+        if !pushed || !key_ok {
+            eprintln!("provision: secrets push or authorized_keys update failed");
+            return false;
+        }
+    }
+    if !ssh_phone("sh ~/phone-dotfiles/bootstrap.sh") {
+        eprintln!("provision: remote bootstrap.sh failed");
+        return false;
+    }
+    if !ssh_phone("phonekit bootstrap") {
+        eprintln!("provision: remote phonekit bootstrap failed");
+        return false;
+    }
+    doctor()
 }
 
 fn gates() -> bool {
@@ -1644,15 +2013,23 @@ fn ingest() -> ! {
 }
 
 fn main() {
-    let cmd = std::env::args()
-        .nth(1)
-        .unwrap_or_else(|| "doctor".to_string());
+    let argv: Vec<String> = std::env::args().collect();
+    let cmd = argv.get(1).cloned().unwrap_or_else(|| "doctor".to_string());
     let ok = match cmd.as_str() {
         "doctor" => doctor(),
         "pregen" => pregen(),
         "status" => status(),
         "tunnel" => tunnel(),
         "deploy" => deploy(),
+        "provision" => {
+            let dry = argv.iter().any(|a| a == "--dry-run");
+            let dir = argv
+                .iter()
+                .position(|a| a == "--dotfiles")
+                .and_then(|i| argv.get(i + 1))
+                .map(|s| s.as_str());
+            provision(dir, dry)
+        }
         "smoke" => smoke(),
         "check" => gates(),
         "swiftbar" => swiftbar(),
@@ -1662,7 +2039,7 @@ fn main() {
         }
         _ => {
             eprintln!(
-                "usage: phonekit-mac <doctor|pregen|status|tunnel|deploy|smoke|check|swiftbar|locate|ingest>"
+                "usage: phonekit-mac <doctor|pregen|status|tunnel|deploy|provision|smoke|check|swiftbar|locate|ingest>"
             );
             false
         }
@@ -1780,6 +2157,66 @@ mod tests {
         assert_eq!(notes.len(), 2);
         assert!(notes.contains(&"README.md".to_string()));
         assert!(notes.contains(&"checkins/a.md".to_string()));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn provision_plan_lines_cover_both_paths() {
+        let lines = provision_plan_lines(std::path::Path::new("/home/u/dev/phone-dotfiles"), true);
+        assert!(
+            lines.iter().any(|l| l.contains("rsync -av --exclude .git")),
+            "{lines:?}"
+        );
+        assert!(lines.iter().any(|l| l.contains("age -d")), "{lines:?}");
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.contains("sh ~/phone-dotfiles/bootstrap.sh")),
+            "{lines:?}"
+        );
+        assert!(
+            lines.iter().any(|l| l.contains("phonekit bootstrap")),
+            "{lines:?}"
+        );
+        assert!(
+            lines.iter().any(|l| l.contains("aarch64-linux-android")),
+            "{lines:?}"
+        );
+        assert!(
+            lines.iter().any(|l| l.contains("phonekit-bin")),
+            "{lines:?}"
+        );
+        assert!(lines.iter().any(|l| l.contains("doctor")), "{lines:?}");
+        let no_secrets = provision_plan_lines(std::path::Path::new("/x"), false);
+        assert!(
+            !no_secrets.iter().any(|l| l.contains("age -d")),
+            "{no_secrets:?}"
+        );
+    }
+
+    #[test]
+    fn ensure_authorized_key_appends_once() {
+        let root = tmp_root("authorized");
+        let path = root.join(".ssh/authorized_keys");
+        assert!(ensure_authorized_key_at(&path, "test-key-one joe@mac"));
+        assert!(ensure_authorized_key_at(&path, "test-key-one joe@mac"));
+        assert!(ensure_authorized_key_at(&path, "test-key-two other@mac"));
+        let text = std::fs::read_to_string(&path).expect("read");
+        assert_eq!(text.matches("test-key-one").count(), 1);
+        assert_eq!(text.matches("test-key-two").count(), 1);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn find_ndk_clang_locates_fake_ndk_tree() {
+        let root = tmp_root("ndk");
+        let clang = root.join(
+            "26.3.11579264/toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android24-clang",
+        );
+        std::fs::create_dir_all(clang.parent().expect("parent")).expect("mkdir");
+        std::fs::write(&clang, "").expect("fake clang");
+        assert_eq!(find_ndk_clang_in(std::slice::from_ref(&root)), Some(clang));
+        assert_eq!(find_ndk_clang_in(&[root.join("nowhere")]), None);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

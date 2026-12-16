@@ -40,6 +40,9 @@ workspace, nightly `cargo-fuzz` only).
   audit log of actions.
 - **Settings page** (`/settings`) backed by `~/.phonekit.toml` (legacy
   `~/.phonekit.conf` fallback).
+- **Dotfiles bootstrap**: whole-home snapshot restore (packages, configs,
+  repos, keys, services, boot) from a private repo via
+  `phonekit-mac provision` / `phonekit bootstrap`.
 
 ## Requirements
 
@@ -55,6 +58,11 @@ git clone https://github.com/89jobrien/phonekit ~/phonekit
 cd ~/phonekit && cargo build --release
 # run under termux-services (runsv): phonekit watch / phonekit serve
 ```
+
+Fresh-device restore: `phonekit-mac provision` from the Mac cross-compiles
+phonekit (on-phone cargo build is broken with Termux's rustc), pushes the
+private dotfiles repo + secrets, and bootstraps the phone; `bootstrap.sh`
+in that repo is the on-phone fallback. See `dotfiles-seed/README.md`.
 
 ## Quickstart (Mac)
 
@@ -102,6 +110,7 @@ Mac — `~/.swiftbar/phonekit.conf`: `map_provider=apple|google|both|none`,
 ```sh
 phonekit-mac check     # fmt + test + clippy for both crates (Mac)
 phonekit-mac deploy    # rsync to phone, build, install, restart services
+phonekit-mac provision # push dotfiles + secrets to a fresh phone, bootstrap, verify
 phonekit-mac smoke     # live checks against the running page
 phonekit-mac locate    # record the Mac's own location into the store
 phonekit-mac ingest    # Mac-side receiver + mirror pages (127.0.0.1:8401)

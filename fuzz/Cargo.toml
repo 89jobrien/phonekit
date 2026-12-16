@@ -7,6 +7,9 @@ license = "MIT OR Apache-2.0"
 authors = ["Joseph O'Brien"]
 description = "Fuzz targets for phonekit parsers of external input (excluded from the workspace; nightly only)"
 
+[package.metadata]
+cargo-fuzz = true
+
 # Excluded from the workspace in the root Cargo.toml; build with:
 #   cargo +nightly fuzz run <target> -- -max_total_time=60
 # Corpus seeds in corpus/<target>/ are permanent — never delete a

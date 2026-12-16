@@ -58,6 +58,13 @@ pub fn poll_termux_location(provider: &str) -> Result<phonekit_domain::LocationF
         .output()
         .map_err(|e| PhonekitError::Probe(format!("spawn termux-location: {e}")))?;
     let raw = String::from_utf8_lossy(&output.stdout).to_string();
+    // Termux:API output carries no timestamp; stamp one so the page
+    // (and doctor's freshness check) can age the fix at all.
+    let now_epoch = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let raw = stamp_termux_raw(&raw, now_epoch);
     let fix = phonekit_domain::parse_termux_location(&raw).ok_or_else(|| {
         PhonekitError::Probe(format!(
             "termux-location: no fix (exit {}, out: {})",
@@ -68,6 +75,18 @@ pub fn poll_termux_location(provider: &str) -> Result<phonekit_domain::LocationF
     std::fs::write(home().join("termux-location-last.json"), &raw)
         .map_err(|e| PhonekitError::Io(format!("write termux-location-last.json: {e}")))?;
     Ok(fix)
+}
+
+/// Adds a `time` epoch field when the Termux:API payload lacks one.
+/// Non-JSON input is returned untouched (the parser rejects it later).
+fn stamp_termux_raw(raw: &str, now_epoch: u64) -> String {
+    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return raw.to_string();
+    };
+    if v.get("time").is_none() {
+        v["time"] = serde_json::json!(now_epoch);
+    }
+    v.to_string()
 }
 
 fn clipboard_file() -> PathBuf {
@@ -99,4 +118,18 @@ pub fn clipboard_set(text: &str) -> Result<(), PhonekitError> {
     // foreground; the file store above is authoritative.
     let _ = Command::new("termux-clipboard-set").arg(text).status();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::stamp_termux_raw;
+
+    #[test]
+    fn stamp_adds_time_only_when_missing() {
+        let stamped = stamp_termux_raw("{\"latitude\":1.5,\"longitude\":2.5}", 1_700_000_000);
+        assert!(stamped.contains("\"time\":1700000000"), "{stamped}");
+        let kept = stamp_termux_raw("{\"latitude\":1.5,\"time\":123}", 1_700_000_000);
+        assert!(kept.contains("\"time\":123"), "{kept}");
+        assert_eq!(stamp_termux_raw("not json", 5), "not json");
+    }
 }

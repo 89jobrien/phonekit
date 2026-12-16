@@ -1557,7 +1557,9 @@ fn mac_gallery_entries_in(root: &std::path::Path) -> Vec<String> {
                 .map(|rel| (*mtime, rel.display().to_string()))
         })
         .collect();
-    items.sort_by_key(|a| std::cmp::Reverse(a.0));
+    // mtime desc, path asc on ties: scan() is a HashMap, so equal
+    // mtimes would otherwise order arbitrarily (flaky).
+    items.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     items.truncate(60);
     items.into_iter().map(|(_, rel)| rel).collect()
 }
@@ -2126,10 +2128,21 @@ mod tests {
         std::fs::write(cam.join("a.jpg"), "a").expect("a.jpg");
         std::fs::write(root.join("notes.txt"), "x").expect("notes.txt");
         std::fs::write(cam.join("b.jpg"), "b").expect("b.jpg");
-        assert_eq!(
-            mac_gallery_entries_in(&root),
-            vec!["Camera/b.jpg".to_string(), "Camera/a.jpg".to_string()]
-        );
+        // Derive the expectation from real mtimes: writes can share a
+        // timestamp, in which case the path tiebreak decides.
+        let mtime = |p: &str| {
+            std::fs::metadata(root.join(p))
+                .expect("metadata")
+                .modified()
+                .expect("mtime")
+        };
+        let mut expected = vec![
+            (mtime("Camera/a.jpg"), "Camera/a.jpg".to_string()),
+            (mtime("Camera/b.jpg"), "Camera/b.jpg".to_string()),
+        ];
+        expected.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        let expected: Vec<String> = expected.into_iter().map(|(_, s)| s).collect();
+        assert_eq!(mac_gallery_entries_in(&root), expected);
         let _ = std::fs::remove_dir_all(&root);
     }
 

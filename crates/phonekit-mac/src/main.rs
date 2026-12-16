@@ -69,6 +69,28 @@ fn phone_page_base() -> (String, bool) {
     }
 }
 
+/// GET a path from the phone page. The direct tailnet path needs the
+/// userspace daemon's SOCKS proxy on this Mac (there is no TUN route);
+/// the SSH-tunnel path is plain localhost.
+fn phone_get(base: &str, direct: bool, path: &str, max_time: &str) -> String {
+    let url = format!("{base}{path}");
+    if direct {
+        run_output(
+            "curl",
+            &[
+                "-s",
+                "-m",
+                max_time,
+                "--proxy",
+                "socks5h://localhost:1055",
+                &url,
+            ],
+        )
+    } else {
+        run_output("curl", &["-s", "-m", max_time, &url])
+    }
+}
+
 fn phone_ip() -> String {
     let v = conf_value("phone_ip");
     if v.is_empty() {
@@ -152,12 +174,9 @@ fn doctor() -> bool {
         ingest_up,
         "localhost:8401",
     );
-    let health = run_output("curl", &["-s", "-m", "5", &format!("{phone_base}/healthz")]);
+    let health = phone_get(&phone_base, direct_ok, "/healthz", "5");
     all &= check("phone page healthz", health.trim() == "ok", &phone_base);
-    let status_raw = run_output(
-        "curl",
-        &["-s", "-m", "5", &format!("{phone_base}/status.json")],
-    );
+    let status_raw = phone_get(&phone_base, direct_ok, "/status.json", "5");
     let status_val: Option<serde_json::Value> = serde_json::from_str(&status_raw).ok();
     let device = status_val
         .as_ref()
@@ -322,8 +341,8 @@ fn pregen() -> bool {
 }
 
 fn status() -> bool {
-    let (base, _) = phone_page_base();
-    let raw = run_output("curl", &["-s", "-m", "10", &format!("{base}/status.json")]);
+    let (base, direct) = phone_page_base();
+    let raw = phone_get(&base, direct, "/status.json", "10");
     match serde_json::from_str::<serde_json::Value>(&raw) {
         Ok(v) => {
             println!("{}", serde_json::to_string_pretty(&v).unwrap_or(raw));
@@ -817,8 +836,8 @@ fn gates() -> bool {
 
 fn smoke() -> bool {
     let mut ok = doctor();
-    let (base, _) = phone_page_base();
-    let raw = run_output("curl", &["-s", "-m", "15", &format!("{base}/status.json")]);
+    let (base, direct) = phone_page_base();
+    let raw = phone_get(&base, direct, "/status.json", "15");
     match serde_json::from_str::<serde_json::Value>(&raw) {
         Ok(v) => println!(
             "status: {} battery={} driven_today={}",
@@ -837,7 +856,7 @@ fn smoke() -> bool {
             ok = false;
         }
     }
-    let map = run_output("curl", &["-s", "-m", "10", &format!("{base}/map")]);
+    let map = phone_get(&base, direct, "/map", "10");
     ok &= check(
         "interactive map page",
         map.contains("Recenter on phone"),
@@ -873,8 +892,8 @@ fn map_provider() -> String {
 fn swiftbar() -> bool {
     let bin = home().join(".local/bin/phonekit-mac");
     let bin_s = bin.display().to_string();
-    let (base, _) = phone_page_base();
-    let health = run_output("curl", &["-s", "-m", "3", &format!("{base}/healthz")]);
+    let (base, direct) = phone_page_base();
+    let health = phone_get(&base, direct, "/healthz", "3");
     if health.trim() != "ok" {
         println!("🔴 phone");
         println!("---");
@@ -886,7 +905,7 @@ fn swiftbar() -> bool {
         );
         return false;
     }
-    let batt_raw = run_output("curl", &["-s", "-m", "3", &format!("{base}/hook/battery")]);
+    let batt_raw = phone_get(&base, direct, "/hook/battery", "3");
     let batt: serde_json::Value =
         serde_json::from_str(&batt_raw).unwrap_or(serde_json::Value::Null);
     let pct = batt["percentage"]
@@ -894,7 +913,7 @@ fn swiftbar() -> bool {
         .map(|n| n.to_string())
         .unwrap_or_else(|| "?".to_string());
     let status = batt["status"].as_str().unwrap_or("?");
-    let loc_raw = run_output("curl", &["-s", "-m", "3", &format!("{base}/location.json")]);
+    let loc_raw = phone_get(&base, direct, "/location.json", "3");
     let loc_val: Option<serde_json::Value> = serde_json::from_str(&loc_raw).ok();
     let loc_age = loc_val
         .as_ref()
@@ -1624,11 +1643,8 @@ fn mac_audit_tail() -> Vec<String> {
 }
 
 fn mirror_device_name() -> String {
-    let (phone_base, _) = phone_page_base();
-    let tunnel_status = run_output(
-        "curl",
-        &["-s", "-m", "2", &format!("{phone_base}/status.json")],
-    );
+    let (phone_base, direct) = phone_page_base();
+    let tunnel_status = phone_get(&phone_base, direct, "/status.json", "2");
     serde_json::from_str::<serde_json::Value>(&tunnel_status)
         .ok()
         .and_then(|v| v["device_name"].as_str().map(|s| s.to_string()))
@@ -1696,8 +1712,8 @@ fn handle_mac_clip(stream: &mut TcpStream, body: &str) {
 }
 
 fn handle_mac_battery(stream: &mut TcpStream) {
-    let (base, _) = phone_page_base();
-    let raw = run_output("curl", &["-s", "-m", "5", &format!("{base}/hook/battery")]);
+    let (base, direct) = phone_page_base();
+    let raw = phone_get(&base, direct, "/hook/battery", "5");
     if serde_json::from_str::<serde_json::Value>(raw.trim()).is_ok() {
         ingest_respond(stream, 200, "OK", "application/json", &raw);
     } else {

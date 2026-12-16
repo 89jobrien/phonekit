@@ -16,7 +16,7 @@ use phonekit_infra as infra;
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
-const USAGE: &str = "usage: phonekit <battery|log-battery|watch|serve|clip|dedupe|rename-photos|index-photos|netinfo|storage-report|qr|gitbackup|logship|bwtest|status|clean|location|gps-poll>";
+const USAGE: &str = "usage: phonekit <battery|log-battery|watch|serve|up|clip|dedupe|rename-photos|index-photos|netinfo|storage-report|qr|gitbackup|logship|bwtest|status|clean|location|gps-poll>";
 
 fn battery_log_path() -> PathBuf {
     infra::home().join("battery.log")
@@ -258,6 +258,7 @@ fn run() -> Result<(), domain::PhonekitError> {
         }
         "watch" => run_watch(),
         "serve" => infra::serve(),
+        "up" => infra::bring_up(),
         "clip" => run_clip(&args),
         "dedupe" => run_dedupe(&args),
         "rename-photos" => run_rename_photos(&args),

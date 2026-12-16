@@ -1,6 +1,7 @@
 //! phonekit infrastructure adapters.
 //!
 //! One adapter per external system, one module each (directory style):
+//! - bringup: `phonekit up` (wake-lock + runsvdir + sv up + healthz)
 //! - rsync: RsyncPhotoSync + rsync_to_mac (+ mac host/key/dest)
 //! - termux: TermuxBatteryProbe (battery), clipboard get/set, location poll
 //! - exif: extract_exif (kamadak-exif behind ExifExtractor port)
@@ -24,6 +25,7 @@
 //! `RsyncPhotoSync::new(mac_host, mac_key, dest)` built once in the
 //! composition root (crates/phonekit/src/main.rs). Blocked-by
 //! relationship: conformance live tests for PhotoSync need this first.
+pub mod bringup;
 pub mod config_store;
 pub mod exif;
 pub mod fs;
@@ -36,6 +38,7 @@ pub mod status;
 pub mod termux;
 pub mod tiles;
 
+pub use bringup::bring_up;
 pub use config_store::{read_config, write_config};
 pub use exif::{extract_exif, KamadakExifExtractor};
 pub use fs::{

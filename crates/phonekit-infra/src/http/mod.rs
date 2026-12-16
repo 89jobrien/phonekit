@@ -8,7 +8,7 @@ use std::time::SystemTime;
 
 const DEFAULT_SERVE_ADDR: &str = "127.0.0.1:8399";
 
-fn serve_addr() -> String {
+pub(crate) fn serve_addr() -> String {
     read_config()
         .serve_addr
         .unwrap_or_else(|| DEFAULT_SERVE_ADDR.to_string())

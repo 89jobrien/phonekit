@@ -32,11 +32,15 @@ fn battery_tail() -> Vec<String> {
     lines[start..].to_vec()
 }
 
-fn service_states() -> Vec<phonekit_domain::ServiceState> {
-    let svdir = home()
+pub(crate) fn service_dir() -> PathBuf {
+    home()
         .parent()
         .map(|p| p.join("usr/var/service"))
-        .unwrap_or_else(|| PathBuf::from("/data/data/com.termux/files/usr/var/service"));
+        .unwrap_or_else(|| PathBuf::from("/data/data/com.termux/files/usr/var/service"))
+}
+
+fn service_states() -> Vec<phonekit_domain::ServiceState> {
+    let svdir = service_dir();
     let names = [
         "sshd",
         "crond",

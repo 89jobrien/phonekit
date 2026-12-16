@@ -14,6 +14,7 @@ configuration, and quickstart.
 ```sh
 phonekit serve          # status page HTTP server (tailnet bind)
 phonekit watch          # DCIM photo watcher + hourly battery/netinfo logs
+phonekit up             # wake-lock + runsvdir + sv up watch/serve + healthz check
 phonekit battery        # current battery line
 phonekit location       # latest GPS fix as JSON
 phonekit gps-poll [network|gps|passive]  # one Termux:API fix into the outbox

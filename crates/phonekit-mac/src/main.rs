@@ -761,6 +761,10 @@ fn provision(dotfiles_arg: Option<&str>, dry_run: bool) -> bool {
             return false;
         }
         let push = |local: &str, remote: &str| {
+            if !std::path::Path::new(local).is_dir() {
+                // Nothing staged for this target (e.g. no cargo credentials).
+                return true;
+            }
             Command::new("rsync")
                 .args(["-av", "-e", &ssh_arg, local, remote])
                 .status()

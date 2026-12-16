@@ -782,7 +782,8 @@ fn provision(dotfiles_arg: Option<&str>, dry_run: bool) -> bool {
             );
         let pubkey =
             std::fs::read_to_string(stage.join("home/.ssh/id_ed25519.pub")).unwrap_or_default();
-        let key_ok = ensure_authorized_key(pubkey.trim());
+        // No phone client key yet (fresh install): nothing to trust on the Mac.
+        let key_ok = pubkey.trim().is_empty() || ensure_authorized_key(pubkey.trim());
         shred_dir(&stage);
         if !pushed || !key_ok {
             eprintln!("provision: secrets push or authorized_keys update failed");

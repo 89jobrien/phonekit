@@ -13,6 +13,14 @@ members = [
     "crates/phonekit-infra",
     "crates/phonekit-mac",
 ]
+# Bare `cargo build`/`test` skips the macOS-only companion binary
+# (e.g. on the phone). CI and explicit `-p phonekit-mac` /
+# `--workspace` invocations still cover it.
+default-members = [
+    "crates/phonekit",
+    "crates/phonekit-domain",
+    "crates/phonekit-infra",
+]
 exclude = ["fuzz"]
 
 [workspace.package]

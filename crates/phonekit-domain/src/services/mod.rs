@@ -4,8 +4,13 @@
 //! parameter per item, matching `WatchState`/`run_once`) and returns a
 //! decision; the driver/adapters perform the effects.
 
+pub mod dotfiles;
 pub mod status;
 
+pub use dotfiles::{
+    format_bootstrap_step, plan_bootstrap, review_gate_lines, summarize_drift, BootstrapState,
+    BootstrapStep, FileEntry, FileState, RepoSpec,
+};
 pub use status::{assemble_status, StatusSnapshot};
 
 use crate::{

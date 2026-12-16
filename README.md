@@ -109,7 +109,7 @@ Mac — `~/.swiftbar/phonekit.conf`: `map_provider=apple|google|both|none`,
 
 ```sh
 phonekit-mac check     # fmt + test + clippy for both crates (Mac)
-phonekit-mac deploy    # rsync to phone, build, install, restart services
+phonekit-mac deploy    # cross-compile on Mac, install to phone, phonekit up
 phonekit-mac provision # push dotfiles + secrets to a fresh phone, bootstrap, verify
 phonekit-mac smoke     # live checks against the running page
 phonekit-mac locate    # record the Mac's own location into the store

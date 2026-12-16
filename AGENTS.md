@@ -87,8 +87,8 @@ aarch64-linux-android`, NDK clang as linker
   (`CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=.../aarch64-linux-android24-clang`,
   plus `CC_`/`AR_aarch64_linux_android`), `cargo build --release
 --target aarch64-linux-android -p phonekit`, scp the binary to
-  `$PREFIX/bin/phonekit`, then `sv up`. (`phonekit-mac deploy` still
-  assumes an on-phone cargo build.)
+  `$PREFIX/bin/phonekit`, then `sv up`. `phonekit-mac deploy` does this
+  end-to-end (cross-compile, stop units, push, `phonekit up`).
 - Fresh-Termux checklist after a reinstall (the uid changes — update
   `User` in ssh-phone-config; host keys + authorized_keys regenerate):
   create `$PREFIX/var/service/phonekit-{watch,serve}/run`

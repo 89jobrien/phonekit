@@ -410,36 +410,38 @@ fn tunnel() -> ! {
     }
 }
 
+/// One-liner install: cross-compile on the Mac (the on-phone rustc build
+/// is broken, see AGENTS.md), push the binary into `$PREFIX/bin`, then
+/// `phonekit up` (wake-lock, sv up, healthz verify). The units are
+/// stopped first: Android refuses to overwrite a running executable.
 fn deploy() -> bool {
-    let dir = home().join("dev/phonekit");
-    let ssh_config = home().join(".tailscale/config/ssh-phone-config");
+    let Some(artefact) = cross_compile_phonekit() else {
+        return false;
+    };
+    let ssh_config = ssh_phone_config();
     let ssh_arg = format!("ssh -F {}", ssh_config.display());
-    let rsync_ok = Command::new("rsync")
+    let remote = |cmd: &str| {
+        Command::new("ssh")
+            .args(["-F", &ssh_config.to_string_lossy(), "phone", cmd])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+    };
+    let _ = remote("export SVDIR=$PREFIX/var/service; sv down phonekit-watch phonekit-serve");
+    let push_ok = Command::new("rsync")
         .args([
             "-av",
-            "--delete",
-            "--exclude",
-            "target",
             "-e",
             &ssh_arg,
-            &format!("{}/", dir.display()),
-            "phone:phonekit/",
+            &artefact.display().to_string(),
+            "phone:/data/data/com.termux/files/usr/bin/phonekit",
         ])
         .status()
         .map(|s| s.success())
         .unwrap_or(false);
-    if !rsync_ok {
-        eprintln!("rsync failed");
-        return false;
-    }
-    let remote = "cd ~/phonekit && cargo build -p phonekit 2>&1 | tail -1 && cp target/debug/phonekit ~/phonekit.new && mv -f ~/phonekit.new /data/data/com.termux/files/usr/bin/phonekit && export SVDIR=/data/data/com.termux/files/usr/var/service && sv restart phonekit-watch phonekit-serve";
-    let ok = Command::new("ssh")
-        .args(["-F", &ssh_config.to_string_lossy(), "phone", remote])
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
-    println!("deployed (ok={ok})");
-    ok
+    let up_ok = push_ok && remote("chmod +x $PREFIX/bin/phonekit && phonekit up");
+    println!("deployed (ok={up_ok})");
+    up_ok
 }
 
 fn ssh_phone_config() -> PathBuf {
@@ -512,6 +514,44 @@ fn android_ndk_clang() -> Option<PathBuf> {
     roots.push(home().join("Library/Android/sdk"));
     roots.push(home().join("Android/Sdk/ndk"));
     find_ndk_clang_in(&roots)
+}
+
+/// Cross-compile the phone binary on the Mac with the NDK clang linker
+/// (on-phone rustc builds are broken, see AGENTS.md). Returns the
+/// release artefact path; prints the reason on failure.
+fn cross_compile_phonekit() -> Option<PathBuf> {
+    let clang = android_ndk_clang().or_else(|| {
+        eprintln!(
+            "Android NDK clang not found (install NDK r26+ under \
+             ~/Library/Android/sdk/ndk or set ANDROID_NDK_HOME)"
+        );
+        None
+    })?;
+    let phonekit_src = home().join("dev/phonekit");
+    let mut build = Command::new("cargo");
+    build
+        .current_dir(&phonekit_src)
+        .args([
+            "build",
+            "--release",
+            "--target",
+            "aarch64-linux-android",
+            "-p",
+            "phonekit",
+        ])
+        .env("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", &clang)
+        .env("CC_aarch64_linux_android", &clang);
+    let ar = clang.with_file_name("llvm-ar");
+    if ar.is_file() {
+        build.env("AR_aarch64_linux_android", &ar);
+    }
+    let build_ok = build.status().map(|s| s.success()).unwrap_or(false);
+    let artefact = phonekit_src.join("target/aarch64-linux-android/release/phonekit");
+    if !build_ok || !artefact.is_file() {
+        eprintln!("cross-compile failed (rustup target add aarch64-linux-android?)");
+        return None;
+    }
+    Some(artefact)
 }
 
 /// Pure provision plan rendering (dry-run + unit-tested shape).
@@ -644,40 +684,9 @@ fn provision(dotfiles_arg: Option<&str>, dry_run: bool) -> bool {
     let ssh_arg = format!("ssh -F {}", ssh_phone_config().display());
     // Cross-compile on the Mac: on-phone rustc build is broken with
     // Termux rustc 1.100.1 (see AGENTS.md). Fail before touching the phone.
-    let clang = match android_ndk_clang() {
-        Some(c) => c,
-        None => {
-            eprintln!(
-                "provision: Android NDK clang not found (install NDK r26+ under \
-                 ~/Library/Android/sdk/ndk or set ANDROID_NDK_HOME)"
-            );
-            return false;
-        }
-    };
-    let phonekit_src = home().join("dev/phonekit");
-    let mut build = Command::new("cargo");
-    build
-        .current_dir(&phonekit_src)
-        .args([
-            "build",
-            "--release",
-            "--target",
-            "aarch64-linux-android",
-            "-p",
-            "phonekit",
-        ])
-        .env("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", &clang)
-        .env("CC_aarch64_linux_android", &clang);
-    let ar = clang.with_file_name("llvm-ar");
-    if ar.is_file() {
-        build.env("AR_aarch64_linux_android", &ar);
-    }
-    let build_ok = build.status().map(|s| s.success()).unwrap_or(false);
-    let artefact = phonekit_src.join("target/aarch64-linux-android/release/phonekit");
-    if !build_ok || !artefact.is_file() {
-        eprintln!("provision: cross-compile failed (rustup target add aarch64-linux-android?)");
+    let Some(artefact) = cross_compile_phonekit() else {
         return false;
-    }
+    };
     let rsync_ok = Command::new("rsync")
         .args([
             "-av",

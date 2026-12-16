@@ -11,7 +11,7 @@ store with the phone crates, and reaches the phone over the tailnet
 Subcommands: `doctor` (layered health checks), `tunnel` (self-healing SSH
 forward supervisor, used only while direct tailnet access is down),
 `pregen` (thumbnail cache generation from the Syncthing DCIM mirror),
-`deploy` (rsync + rebuild + restart on the phone), `smoke` (live page
+`deploy` (one-liner install: Mac cross-compile, push, `phonekit up`), `smoke` (live page
 checks), `check` (workspace fmt/test/clippy gates), `status` (pretty-print
 the phone status JSON), `swiftbar` (renders the SwiftBar menu), `locate`
 (one-shot Mac location into the store), `ingest` (Tier-2 receiver +

@@ -4,10 +4,7 @@
 //! snapshot; the derivations (location age, trip miles, driving
 //! label) are the only business rules here.
 
-use crate::{
-    driving_label, trip_miles, BatteryReading, LocationFix, ServiceState, StatusReport,
-    SyncthingState,
-};
+use crate::{driving_label, trip_miles, BatteryReading, LocationFix};
 
 /// Raw, un-derived status inputs collected by a `StatusSource` adapter.
 /// `history` and `now_epoch` feed the trip-mile derivation and are not
@@ -65,6 +62,41 @@ pub fn assemble_status(snapshot: StatusSnapshot) -> StatusReport {
         notes: snapshot.notes,
         battery_tail: snapshot.battery_tail,
     }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ServiceState {
+    pub name: String,
+    pub running: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SyncthingState {
+    pub local_files: u64,
+    pub global_files: u64,
+    pub need_files: u64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct StatusReport {
+    pub battery: Option<BatteryReading>,
+    pub disk_use_pct: Option<u8>,
+    pub uptime_secs: u64,
+    pub generated_at: String,
+    pub services: Vec<ServiceState>,
+    pub syncthing: Option<SyncthingState>,
+    pub thumb_cache_files: usize,
+    pub tile_packs: Vec<String>,
+    pub device_name: String,
+    pub location: Option<LocationFix>,
+    pub location_age_secs: Option<u64>,
+    pub today_miles: f64,
+    pub total_miles: f64,
+    pub driving_label: Option<String>,
+    pub audit_tail: Vec<String>,
+    pub battery_levels: Vec<u8>,
+    pub notes: Vec<String>,
+    pub battery_tail: Vec<String>,
 }
 
 #[cfg(test)]

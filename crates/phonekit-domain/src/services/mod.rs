@@ -11,13 +11,12 @@ pub use dotfiles::{
     format_bootstrap_step, plan_bootstrap, review_gate_lines, summarize_drift, BootstrapState,
     BootstrapStep, FileEntry, FileState, RepoSpec,
 };
-pub use status::{assemble_status, StatusSnapshot};
+pub use status::{assemble_status, ServiceState, StatusReport, StatusSnapshot, SyncthingState};
 
 use crate::{
     battery_alert, duty_skip_logs, format_index_line, geofence_transition, is_duplicate_fix,
-    is_image_path, quarantine_candidates, rename_target, valid_geofence, valid_quiet_secs,
-    BatteryProbe, BatteryReading, ExifExtractor, LocationFix, LocationHistory, PhonekitConfig,
-    PhonekitError, Snapshot,
+    is_image_path, valid_geofence, valid_quiet_secs, BatteryProbe, BatteryReading, ExifExtractor,
+    LocationFix, LocationHistory, PhonekitConfig, PhonekitError, Snapshot,
 };
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -260,6 +259,58 @@ pub fn apply_settings_form(cfg: &PhonekitConfig, fields: &[(String, String)]) ->
         None => {}
     }
     cfg
+}
+
+pub fn dedupe_groups(by_hash: &HashMap<String, Vec<String>>) -> Vec<(String, Vec<String>)> {
+    let mut groups: Vec<(String, Vec<String>)> = by_hash
+        .iter()
+        .filter(|(_, paths)| paths.len() > 1)
+        .map(|(h, p)| (h.clone(), p.clone()))
+        .collect();
+    groups.sort_by_key(|g| g.0.clone());
+    groups
+}
+/// EXIF datetime ("2025:07:23 12:44:25") + extension -> collision-free
+/// filename ("20250723_124425.jpg", then "_2", "_3", ...). Inserts the
+/// chosen name into `taken`.
+pub fn rename_target(
+    datetime: &str,
+    ext: &str,
+    taken: &mut std::collections::HashSet<String>,
+) -> String {
+    let (date, time) = datetime.split_once(' ').unwrap_or((datetime, ""));
+    let digits_of = |s: &str| -> String { s.chars().filter(|c| c.is_ascii_digit()).collect() };
+    let d = digits_of(date);
+    let t = digits_of(time);
+    let base = if d.is_empty() && t.is_empty() {
+        "undated".to_string()
+    } else if t.is_empty() {
+        d
+    } else {
+        format!("{d}_{t}")
+    };
+    let ext = ext.to_ascii_lowercase();
+    let mut candidate = format!("{base}.{ext}");
+    let mut n = 2;
+    while taken.contains(&candidate) {
+        candidate = format!("{base}_{n}.{ext}");
+        n += 1;
+    }
+    taken.insert(candidate.clone());
+    candidate
+}
+
+/// Keeper for each group is the shortest path (then lexicographic);
+/// everything else is a quarantine candidate.
+pub fn quarantine_candidates(groups: &[(String, Vec<String>)]) -> Vec<String> {
+    let mut out = Vec::new();
+    for (_, paths) in groups {
+        let mut sorted = paths.clone();
+        sorted.sort_by_key(|p| (p.len(), p.clone()));
+        out.extend(sorted.into_iter().skip(1));
+    }
+    out.sort();
+    out
 }
 
 #[cfg(test)]

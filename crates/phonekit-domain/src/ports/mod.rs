@@ -10,8 +10,9 @@
 //! (joe-conventions: duplication over speculative abstraction).
 
 use crate::services::StatusSnapshot;
-use crate::{ExifInfo, LocationFix, PhonekitConfig, PhonekitError, Snapshot};
-use std::path::Path;
+use crate::BatteryReading;
+use crate::{LocationFix, PhonekitConfig, PhonekitError, Snapshot};
+use std::path::{Path, PathBuf};
 
 /// Reads image metadata. Adapter: `phonekit_infra::KamadakExifExtractor`.
 pub trait ExifExtractor {
@@ -47,4 +48,28 @@ pub trait StatusSource {
 pub trait ConfigStore {
     fn load(&self) -> Result<PhonekitConfig, PhonekitError>;
     fn save(&self, cfg: &PhonekitConfig) -> Result<(), PhonekitError>;
+}
+pub trait BatteryProbe {
+    fn read(&self) -> Result<BatteryReading, PhonekitError>;
+}
+
+pub trait PhotoSync {
+    fn sync(&self, root: &Path, files: &[PathBuf]) -> Result<(), PhonekitError>;
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExifInfo {
+    pub datetime_original: Option<String>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+}
+
+impl ExifInfo {
+    pub fn empty() -> Self {
+        ExifInfo {
+            datetime_original: None,
+            width: None,
+            height: None,
+        }
+    }
 }

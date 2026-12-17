@@ -1,0 +1,3 @@
+[checkpoint]
+enabled = true
+protected_branches = ["main", "staging", "release"]

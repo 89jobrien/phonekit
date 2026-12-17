@@ -1,0 +1,31 @@
+- write: Phone Dotfiles Bootstrap Design
+- write: Hexagonal Completion Design
+- write: Phonekit Handoff State
+- write: Phone Home Restore Implementation Plan
+- write: phonekit
+- write: phonekit-mac
+- write: 89jobrien/phone-dotfiles
+- write: secrets.age
+- write: snapshot-and-converge
+- write: provision
+- write: plan_bootstrap
+- write: PathsManifest
+- write: phone dotfiles bootstrap
+- write: age escrow key
+- write: android ndk
+- write: dotfiles
+- write: termux
+- write: PathRecord
+- write: review gate
+- write: BootstrapState
+- write: BootstrapStep
+- write: phonekit-domain
+- write: phonekit-infra
+- write: FileConfigStore
+- write: RsyncPhotoSync
+- write: OwnTracksIngest
+- write: HttpServer
+- write: StatusSnapshot
+- write: ExportReport
+- write: phonekit
+- write: phone dotfiles bootstrap

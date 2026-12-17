@@ -9,3 +9,7 @@ Cargo.lock
 !.ctx/handoff.*.config.toml.example
 .ctx/.initialized
 # handoff-end
+
+# kgx context graph: only the wiki is tracked
+.kgx/*
+!.kgx/wiki/

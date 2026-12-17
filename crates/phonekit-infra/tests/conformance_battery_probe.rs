@@ -11,7 +11,6 @@
 //! - failures are PhonekitError::Probe, never panics
 
 use phonekit_domain::{BatteryHealth, BatteryProbe, BatteryReading, ChargeStatus, PhonekitError};
-#[allow(unused_imports)] // used by the ignored live test below
 use phonekit_infra::TermuxBatteryProbe;
 use std::cell::RefCell;
 
@@ -76,10 +75,15 @@ fn fake_battery_probe_error_is_probe_variant() {
 }
 
 #[test]
-#[ignore = "TODO(testing/conformance): run on Termux only — needs termux-battery-status binary; keep out of CI (no Android runner)"]
+#[ignore = "Termux only: needs the termux-battery-status binary. Run on the phone: cargo nextest run -p phonekit-infra --run-ignored -E 'test(termux_battery_probe)'"]
 fn termux_battery_probe_satisfies_contract_on_device() {
-    // TODO: assert_battery_probe_contract(&TermuxBatteryProbe);
-    // plus: percentage within 0..=100 pairs with a plausible status
-    // transition vs the previous read.
-    todo!("run on device: assert_battery_probe_contract(&TermuxBatteryProbe)")
+    assert_battery_probe_contract(&TermuxBatteryProbe);
+    // Failures must be Probe, never a panic: the helper already reads
+    // twice; on-device this also covers the API app being uninstalled.
+    if let Err(err) = TermuxBatteryProbe.read() {
+        assert!(
+            matches!(err, PhonekitError::Probe(_)),
+            "contract: failures are PhonekitError::Probe, got {err:?}"
+        );
+    }
 }

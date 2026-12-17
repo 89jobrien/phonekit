@@ -60,6 +60,10 @@ fn rsync_to(
     key: &str,
     dest: &str,
 ) -> Result<(), PhonekitError> {
+    // Contract: an empty batch is Ok and spawns nothing.
+    if files.is_empty() {
+        return Ok(());
+    }
     let mut list = String::new();
     for f in files {
         let rel = f.strip_prefix(root).unwrap_or(f);

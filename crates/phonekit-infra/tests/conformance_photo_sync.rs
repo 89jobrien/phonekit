@@ -10,7 +10,6 @@
 //! - failures are PhonekitError::Sync, never panics
 
 use phonekit_domain::{PhonekitError, PhotoSync};
-#[allow(unused_imports)] // used by the ignored live test below
 use phonekit_infra::RsyncPhotoSync;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -51,14 +50,85 @@ fn fake_photo_sync_satisfies_contract() {
     assert!(calls[1].1.is_empty(), "contract: empty batch stays empty");
 }
 
+#[cfg(unix)]
 #[test]
-#[ignore = "TODO(solid/di): RsyncPhotoSync has no constructor yet — it reads mac host/key/dest from ~/.phonekit.toml via read_config(); live conformance needs RsyncPhotoSync::new(host, key, dest) pointed at a temp dir (see phonekit-infra lib.rs DI TODO)"]
-fn rsync_photo_sync_satisfies_contract_against_localhost() {
-    // TODO(testing/conformance): with constructor injection, point
-    // dest at a localhost sshd temp dir (or a fake `rsync` on PATH
-    // recording argv/stdin) and assert:
-    // - only the listed files arrive, relative to root
-    // - missing source file -> PhonekitError::Sync
-    // - empty list -> Ok, rsync not spawned
-    todo!("needs RsyncPhotoSync::new(...) constructor injection first")
+fn rsync_photo_sync_satisfies_contract_against_fake_rsync() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::env::temp_dir().join(format!("phonekit-conformance-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let bin = dir.join("bin");
+    let root = dir.join("dcim");
+    std::fs::create_dir_all(&bin).expect("create fake bin dir");
+    std::fs::create_dir_all(root.join("sub")).expect("create dcim tree");
+    std::fs::write(root.join("a.jpg"), b"a").expect("write a.jpg");
+    std::fs::write(root.join("sub/b.jpg"), b"b").expect("write sub/b.jpg");
+
+    let args_file = dir.join("rsync-args.txt");
+    let stdin_file = dir.join("rsync-stdin.txt");
+    let fake = bin.join("rsync");
+    let write_fake = |exit_code: u8| {
+        std::fs::write(
+            &fake,
+            format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\ncat > '{}'\nexit {exit_code}\n",
+                args_file.display(),
+                stdin_file.display()
+            ),
+        )
+        .expect("write fake rsync");
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755))
+            .expect("chmod fake rsync");
+    };
+    write_fake(0);
+
+    let old_path = std::env::var_os("PATH").unwrap_or_default();
+    let mut new_path = std::ffi::OsString::from(bin.as_os_str());
+    new_path.push(":");
+    new_path.push(&old_path);
+    std::env::set_var("PATH", new_path);
+
+    let sync = RsyncPhotoSync::new(
+        "user@localhost".to_string(),
+        "/tmp/unused-key".to_string(),
+        "/tmp/phonekit-dest".to_string(),
+    );
+    let files = vec![root.join("a.jpg"), root.join("sub/b.jpg")];
+    sync.sync(&root, &files).expect("fake rsync exits 0");
+
+    let args = std::fs::read_to_string(&args_file).expect("fake rsync recorded argv");
+    let stdin = std::fs::read_to_string(&stdin_file).expect("fake rsync recorded stdin");
+    assert!(
+        args.lines()
+            .any(|l| l == "user@localhost:/tmp/phonekit-dest"),
+        "contract: destination is host:path in argv, got {args}"
+    );
+    assert!(
+        args.lines().any(|l| l == format!("{}/", root.display())),
+        "contract: source root with trailing slash in argv, got {args}"
+    );
+    assert_eq!(
+        stdin, "a.jpg\nsub/b.jpg\n",
+        "contract: exactly the listed files, relative to root"
+    );
+
+    // Transfer failure: non-zero rsync exit maps to PhonekitError::Sync.
+    write_fake(23);
+    let err = sync
+        .sync(&root, &files)
+        .expect_err("contract: non-zero rsync is an error");
+    assert!(
+        matches!(err, PhonekitError::Sync(_)),
+        "contract: failures are PhonekitError::Sync, got {err:?}"
+    );
+
+    // Empty batch: Ok, and rsync is never spawned.
+    let _ = std::fs::remove_file(&args_file);
+    sync.sync(&root, &[]).expect("contract: empty batch is Ok");
+    assert!(
+        !args_file.exists(),
+        "contract: empty batch must not spawn rsync"
+    );
+
+    std::env::set_var("PATH", old_path);
 }

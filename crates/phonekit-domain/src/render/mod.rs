@@ -18,17 +18,25 @@ pub fn format_uptime(secs: u64) -> String {
 /// Parses procps `uptime` output ("up 21:12,", "up 2 days, 3:04,",
 /// "up 5 min,") into seconds. /proc/uptime is SELinux-denied on Android,
 /// so the command is the reliable source.
+/// Saturating uptime arithmetic: absurd-but-parseable inputs (a
+/// 20-digit day count) must clamp, never overflow-panic.
+pub(crate) fn uptime_secs(days: u64, hours: u64, minutes: u64) -> u64 {
+    days.saturating_mul(86_400)
+        .saturating_add(hours.saturating_mul(3_600))
+        .saturating_add(minutes.saturating_mul(60))
+}
+
 pub fn parse_uptime_output(text: &str) -> u64 {
     let Some(after) = text.split(" up ").nth(1) else {
         return 0;
     };
     let mut parts = after.split(',');
     let first = parts.next().unwrap_or("").trim();
-    let parse_hm = |s: &str| -> u64 {
+    let parse_hm = |s: &str| -> (u64, u64) {
         let mut it = s.split(':');
         let h: u64 = it.next().and_then(|v| v.trim().parse().ok()).unwrap_or(0);
         let m: u64 = it.next().and_then(|v| v.trim().parse().ok()).unwrap_or(0);
-        h.saturating_mul(3_600).saturating_add(m.saturating_mul(60))
+        (h, m)
     };
     if first.contains("day") {
         let days: u64 = first
@@ -36,17 +44,18 @@ pub fn parse_uptime_output(text: &str) -> u64 {
             .next()
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
-        let rest = parts.next().unwrap_or("").trim();
-        days.saturating_mul(86_400).saturating_add(parse_hm(rest))
+        let (hours, minutes) = parse_hm(parts.next().unwrap_or("").trim());
+        uptime_secs(days, hours, minutes)
     } else if first.contains(':') {
-        parse_hm(first)
+        let (hours, minutes) = parse_hm(first);
+        uptime_secs(0, hours, minutes)
     } else if first.contains("min") {
-        first
+        let minutes: u64 = first
             .split_whitespace()
             .next()
             .and_then(|v| v.parse().ok())
-            .unwrap_or(0u64)
-            .saturating_mul(60)
+            .unwrap_or(0);
+        uptime_secs(0, 0, minutes)
     } else {
         0
     }

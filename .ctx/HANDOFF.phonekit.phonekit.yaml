@@ -1,6 +1,6 @@
 project: phonekit
 id: phoneki
-updated: 20261212.142321
+updated: 20261216.220416
 
 items:
   - id: phoneki-1
@@ -20,6 +20,10 @@ items:
     status: open
     title: Install Termux:Boot so services return after reboot without opening Termux
     description: Boot script already exists at ~/.termux/boot/sshd on the phone; Termux:Boot app is not installed (sideload APK flow used previously for Termux:API). Also confirm Termux battery usage is Unrestricted so Samsung does not freeze it in background.
+    extra:
+      - date: 20261216.220416
+        type: note
+        note: Termux:Boot is installed (com.termux.boot) and ~/.termux/boot/phonekit.sh (wake-lock + detached runsvdir) exists; remaining is confirming Termux/Tailscale/Syncthing battery usage is Unrestricted.
   - id: phoneki-3
     name: pmtiles-vector-map
     priority: P2
@@ -64,8 +68,52 @@ items:
       - date: 20261212.142321
         type: discovery
         note: Cargo.lock is listed in .gitignore, so committing the regenerated lockfile for issue #15 needs git add -f Cargo.lock or removing that ignore entry.
+      - date: 20261216.220416
+        type: note
+        note: The workspace landed on develop with green CI (fmt/clippy/nextest); promotion is now taskit flow (develop -> staging -> release -> main), so the feat/rust-workspace PR step is superseded.
+  - id: phoneki-9
+    name: dotfiles-runtime-file-drift
+    priority: P2
+    status: open
+    title: Stop capturing runtime state files in the dotfiles snapshot
+    description: ~/termux-location-last.json (and possibly owntracks-last.json, location-history.jsonl) is runtime state captured into the phone-dotfiles snapshot, so every GPS poll flips `phonekit dotfiles status` to drift and doctor reports phone dotfiles DOWN forever. Add them to the manifest deny list, drop the captured copy from snapshot/ + paths.toml, re-provision.
+    files: [dotfiles-seed/manifest.toml, crates/phonekit-infra/src/dotfiles/mod.rs]
 
 log:
+  - date: 20261216.220416
+    session: 4
+    summary: >-
+      Reconnected the phone after a Termux reinstall (new uid u0_a542): restored SSH
+      with a Taildropped key-fix script, recreated the runsv units, ~/.phonekit.toml
+      and Termux:Boot script, and provisioned dotfiles. Cross-compiled phonekit for
+      aarch64-linux-android with NDK r30 because Termux rustc cannot build
+      proc-macro/build-script crates. Added `phonekit up`, full phone-page parity on
+      the Mac mirror (:8401), published all four crates at 0.2.0 (tag v0.2.0), fixed
+      SOCKS routing for direct phone-page curls and a flaky gallery test, stamped
+      Termux location polls with an epoch, excluded phonekit-mac from default
+      workspace members, and made `phonekit-mac deploy` a one-liner
+      cross-compile install.
+    commits:
+      - sha: de15ebb
+        branch: develop
+      - sha: 11c051c
+        branch: develop
+      - sha: 71be3bf
+        branch: develop
+      - sha: 4ba5c89
+        branch: develop
+      - sha: f300178
+        branch: develop
+      - sha: b069881
+        branch: develop
+      - sha: 6629d50
+        branch: develop
+      - sha: 9eb1eaf
+        branch: develop
+      - sha: 699f912
+        branch: develop
+      - sha: 4295005
+        branch: develop
   - date: 20261216.130500
     session: 3
     summary: >-

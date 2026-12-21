@@ -173,6 +173,26 @@ fn owntracks_stale_replay_does_not_rewind_location() {
 }
 
 #[test]
+fn settings_post_reads_body_larger_than_one_read_chunk() {
+    // Regression: a single 8 KiB read truncated request bodies, so a
+    // settings POST larger than one chunk was silently cut short.
+    let server = Server::spawn("large-body");
+    let long_name = "x".repeat(9_000);
+    let (status, _) = server.post(
+        "/settings",
+        "application/x-www-form-urlencoded",
+        &format!("device_name={long_name}"),
+    );
+    assert_eq!(status, 200);
+    let toml = std::fs::read_to_string(server.home.join(".phonekit.toml"))
+        .expect("settings handler wrote the config file");
+    assert!(
+        toml.contains(&long_name),
+        "the full 9 KB device_name survived the body read"
+    );
+}
+
+#[test]
 fn settings_post_clamps_and_writes_toml_end_to_end() {
     let server = Server::spawn("settings");
     let (status, _) = server.post(

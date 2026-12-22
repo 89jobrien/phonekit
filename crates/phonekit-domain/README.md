@@ -12,37 +12,34 @@ the `phonekit` binary wires them together. Dependencies point inward.
 
 ## What's here
 
-Core logic (currently in `src/lib.rs`, split in progress — see the
-`TODO(solid/module-split)` header there):
+`src/lib.rs` is re-exports plus `PhonekitError`; logic lives in per-concern
+modules:
 
-- Photo watch state machine (`WatchState`, `run_once`) — polling-based
-  quiet-period sync decisions for Android FUSE storage
-- Battery readings, alerts, and low-battery duty cycling
-- Location: GPX/OwnTracks/Termux:API parsing (incl. ISO-8601 → epoch),
-  trip odometer, geofence transitions, 100 ft duplicate suppression, and
-  the shared SQLite schema contract + `LocationRecord`
-  (`src/location_record.rs`)
-- Config parsing (`PhonekitConfig`, TOML primary with legacy key=value
-  fallback)
-- Status/gallery/settings/map rendering (pure string functions)
+- `watch/` — photo watch state machine (`WatchState`, `run_once`,
+  `Snapshot`, `newer_than`): polling-based quiet-period sync decisions
+  for Android FUSE storage
+- `battery/` — readings, alerts, duty cycling, battery-line formatting
+- `location/` — GPX/OwnTracks/Termux:API parsing (incl. ISO-8601 → epoch),
+  trip odometer, geofence transitions, 100 ft duplicate suppression
+- `config/` — `PhonekitConfig`, validation (`valid_quiet_secs`,
+  `valid_geofence`)
+- `render/` — status/gallery/settings/map rendering and form parsing
+  (pure string functions)
+- `location_record.rs` — shared SQLite schema contract and
+  `LocationRecord`
 
-Ports (`src/ports/mod.rs`):
+Ports (`src/ports/mod.rs`): `BatteryProbe`, `PhotoSync`, `ConfigStore`,
+`DirectoryScanner`, `ExifExtractor`, `LocationHistory`, `StatusSource`.
 
-- Existing: `BatteryProbe`, `PhotoSync`
-- Stubbed, landing with their consuming services: `ConfigStore`,
-  `DirectoryScanner`, `ExifExtractor`, `LocationHistory`, `StatusSource`
-  (see ticket #4)
-
-Services (`src/services/mod.rs`, stub): dedupe quarantine policy,
-photo rename planning, OwnTracks ingest, settings-form updates, and
-status assembly are being extracted here from the binary crate and the
-HTTP adapter (tickets #2/#3).
+Services (`src/services/`): dedupe quarantine policy, photo rename
+planning, index entries, battery poll, settings-form updates, status
+assembly (`status.rs`), `OwnTracksIngest`, and the dotfiles bootstrap
+planner (`dotfiles.rs`: `plan_bootstrap`, `summarize_drift`,
+`review_gate_lines`).
 
 ## Design & tests
 
-- Design: `docs/designs/2026-12-12-hexagonal-completion-design.md`
-- Plan: `.ctx/godmode/plans/2026-12-12-hexagonal-completion.md`
-  (local, gitignored)
-- Unit tests live inline in `src/lib.rs`; property tests are stubbed in
-  `tests/property.rs` (ticket #8) and Kani proof harnesses in
-  `src/kani_proofs.rs` (ticket #10)
+- Designs: `docs/designs/2026-12-12-hexagonal-completion-design.md`,
+  `docs/designs/2026-12-16-phone-dotfiles-design.md`
+- Unit tests live inline per module; property tests are in
+  `tests/property.rs`; Kani proof harnesses in `src/kani_proofs.rs`

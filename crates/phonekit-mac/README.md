@@ -8,13 +8,17 @@ Workspace member alongside `phonekit`, `phonekit-domain`, and
 store with the phone crates, and reaches the phone over the tailnet
 (direct HTTP first, SSH tunnel as backup).
 
-Subcommands: `doctor` (layered health checks), `tunnel` (self-healing SSH
-forward supervisor, used only while direct tailnet access is down),
-`pregen` (thumbnail cache generation from the Syncthing DCIM mirror),
-`deploy` (one-liner install: Mac cross-compile, push, `phonekit up`), `smoke` (live page
-checks), `check` (workspace fmt/test/clippy gates), `status` (pretty-print
-the phone status JSON), `swiftbar` (renders the SwiftBar menu), `locate`
-(one-shot Mac location into the store), `ingest` (Tier-2 receiver +
+Subcommands: `doctor` (layered health checks, incl. phone dotfiles drift),
+`tunnel` (self-healing SSH forward supervisor, used only while direct
+tailnet access is down), `pregen` (thumbnail cache generation from the
+Syncthing DCIM mirror), `deploy` (one-liner install: Mac cross-compile,
+stop units, push, `phonekit up`), `provision` (fresh-phone restore:
+cross-compile, push dotfiles checkout + binary, decrypt and push secrets
+from the Mac escrow key, remote bootstrap, doctor verify; `--dry-run`
+prints the plan), `smoke` (live page checks), `check` (workspace
+fmt/test/clippy gates), `status` (pretty-print the phone status JSON),
+`swiftbar` (renders the SwiftBar menu), `locate` (one-shot Mac location
+into the store), `ingest` (Tier-2 receiver +
 mirror server: OwnTracks posts, phone outbox `/events`, mirror `/` +
 `/location` pages and phone-page parity routes (`/map`, `/gallery`,
 `/settings`, `/notes`, `/hook/*`) backed by the Syncthing photo/notes

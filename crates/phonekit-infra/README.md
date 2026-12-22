@@ -10,33 +10,31 @@ network, and HTTP live in this crate and nowhere else.
 
 ## What's here
 
-Currently in `src/lib.rs` (per-system split in progress, ticket #5):
+One module per external system (`src/lib.rs` keeps shared helpers and
+re-exports):
 
-- Termux probes: `TermuxBatteryProbe` (implements `BatteryProbe`),
-  clipboard get/set with file-store fallback
-- Photo sync: `RsyncPhotoSync` (implements `PhotoSync`, rsync over
-  tailnet SSH)
-- HTTP server (`serve`): status page, gallery/thumbnails, interactive
-  map and tile proxy (disk cache → `.mbtiles` packs → server-side
-  fetch), OwnTracks ingest, check-ins, settings page, hook endpoints
-  (clip/battery/sync)
-- Config persistence: `~/.phonekit.toml` with legacy
-  `~/.phonekit.conf` fallback
-- Location sources: OwnTracks files, GPS Logger GPX tails, and
-  Termux:API polls; SQLite location store (`src/location_store.rs`:
-  shared schema, outbox, Mac `/events` push); history loading
-- Ops: EXIF extraction (kamadak-exif), blake3 dedupe hashing, QR PNG
-  generation, git bundle backups, log shipping, bandwidth test,
-  storage reports, log rotation
-
-Stub modules already in place: `src/http/mod.rs` (HttpServer extraction,
-ticket #3) and `src/config_store/mod.rs` (`FileConfigStore` with visible
-TOML parse errors, ticket #6).
+| Module              | Contents                                                                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `bringup.rs`        | `phonekit up` planner + executor (wake-lock, runsvdir, `sv up`, healthz)                                                |
+| `config_store/`     | `FileConfigStore` (`ConfigStore`): `~/.phonekit.toml`, legacy `.conf` fallback, atomic saves                            |
+| `dotfiles/`         | `Dotfiles`: snapshot manifest/paths load, observe, apply, export, secrets; `bootstrap` wrappers                         |
+| `exif/`             | `KamadakExifExtractor` (`ExifExtractor`)                                                                                |
+| `fs/`               | scan, append, hashing, quarantine, rotation, audit; `FilesystemScanner` (`DirectoryScanner`)                            |
+| `http/`             | `HttpServer` (`serve`): status page, gallery/thumbnails, map + tile proxy, OwnTracks ingest, check-ins, settings, hooks |
+| `location/`         | OwnTracks/GPX/Termux location sources; `FileLocationHistory` (`LocationHistory`)                                        |
+| `location_store.rs` | SQLite store: shared schema, phone outbox, Mac `/events` push                                                           |
+| `ops/`              | git bundle backups, log shipping, bandwidth test, QR PNG, storage rows, network addresses                               |
+| `rsync/`            | `RsyncPhotoSync` (`PhotoSync`): rsync over tailnet SSH to the Mac                                                       |
+| `status/`           | probe collection; `TermuxStatusSource` (`StatusSource`)                                                                 |
+| `termux/`           | `TermuxBatteryProbe` (`BatteryProbe`), clipboard (file-store fallback), Termux:API location                             |
+| `tiles/`            | mbtiles packs, disk cache, tile fetch, content-type sniffing                                                            |
 
 ## Design & tests
 
-- Design: `docs/designs/2026-12-12-hexagonal-completion-design.md`
-- Conformance suites for the existing ports live in
-  `tests/conformance_battery_probe.rs` and
-  `tests/conformance_photo_sync.rs` (fake-first; live arms are
-  `#[ignore]`d pending constructor injection, ticket #11)
+- Designs: `docs/designs/2026-12-12-hexagonal-completion-design.md`,
+  `docs/designs/2026-12-16-phone-dotfiles-design.md`
+- Conformance suites for the ports live in `tests/conformance_battery_probe.rs`
+  and `tests/conformance_photo_sync.rs` (fake-first; live arms are `#[ignore]`d)
+- `dotfiles/` tests cover manifest/paths parsing, observe states, denylist
+  matching, atomic copy, apply, snapshot export + review gate, and the
+  `dotfiles-seed/` fixture parsing

@@ -46,28 +46,36 @@ workspace, nightly `cargo-fuzz` only).
 
 ## Requirements
 
-- Android phone with Termux (`pkg install rust clang openssh curl rsync`)
+- Android phone with Termux (`pkg install openssh curl rsync git`; `age` for
+  dotfiles secrets). Building **on** the phone is not supported: Termux's
+  packaged rustc (1.100.1) cannot compile build-script/proc-macro crates.
 - Tailscale on phone + Mac (the page binds the phone's tailnet IP)
-- macOS for `phonekit-mac` (optional)
+- macOS to cross-compile with the Android NDK and run `phonekit-mac`
 
 ## Quickstart (phone)
 
+The binary is cross-compiled on the Mac (see AGENTS.md for the recipe) and
+installed to `$PREFIX/bin/phonekit`:
+
 ```sh
-pkg install rust clang openssh curl rsync git
-git clone https://github.com/89jobrien/phonekit ~/phonekit
-cd ~/phonekit && cargo build --release
-# run under termux-services (runsv): phonekit watch / phonekit serve
+# on the Mac: cross-compile, push, install, restart units
+phonekit-mac deploy
+# on the phone: run under termux-services (runsv)
+phonekit up
 ```
 
-Fresh-device restore: `phonekit-mac provision` from the Mac cross-compiles
-phonekit (on-phone cargo build is broken with Termux's rustc), pushes the
-private dotfiles repo + secrets, and bootstraps the phone; `bootstrap.sh`
-in that repo is the on-phone fallback. See `dotfiles-seed/README.md`.
+Fresh-device restore: `phonekit-mac provision` pushes the private dotfiles
+repo + secrets, installs the cross-compiled binary, and bootstraps the
+phone; `bootstrap.sh` in that repo is the on-phone fallback and
+`dotfiles-seed/termux-setup.nu` the first-contact Termux bring-up (packages,
+SSH access, wake-lock, service units, boot script). See
+`dotfiles-seed/README.md`.
 
 ## Quickstart (Mac)
 
 ```sh
 cargo install phonekit-mac   # or build from crates/phonekit-mac/ in this repo
+rustup target add aarch64-linux-android   # NDK r26+ under ~/Library/Android/sdk/ndk
 phonekit-mac doctor          # verifies tailscaled, tunnel, page, cron
 phonekit-mac tunnel          # self-healing SSH tunnel localhost:8399 -> phone
 ```

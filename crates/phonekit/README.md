@@ -15,6 +15,8 @@ configuration, and quickstart.
 phonekit serve          # status page HTTP server (tailnet bind)
 phonekit watch          # DCIM photo watcher + hourly battery/netinfo logs
 phonekit up             # wake-lock + runsvdir + sv up watch/serve + healthz check
+phonekit bootstrap [--dry-run] [--from DIR]   # converge dotfiles snapshot (packages, files, secrets, repos, services)
+phonekit dotfiles <status|export> [--from DIR] [--json]  # drift report / capture live state
 phonekit battery        # current battery line
 phonekit location       # latest GPS fix as JSON
 phonekit gps-poll [network|gps|passive]  # one Termux:API fix into the outbox
@@ -34,13 +36,14 @@ phonekit clean
 
 Runs under termux-services (`runsv`) as `phonekit-watch` /
 `phonekit-serve` on the phone; the macOS companion crate
-(`phonekit-mac`) operates it (deploy, tunnel, doctor, smoke checks).
+(`phonekit-mac`) operates it (deploy, provision, tunnel, doctor, smoke
+checks).
 
 ## Design & tests
 
-- Design: `docs/designs/2026-12-12-hexagonal-completion-design.md`
-  (the composition-root extraction of `run_watch`/`run_dedupe`/
-  `run_rename_photos` logic into domain services is ticket #2)
-- Binary-spawn integration tests are stubbed in
-  `tests/integration_serve.rs`; permanent regression cases go in
-  `tests/regression.rs` (tickets #12/#14)
+- Designs: `docs/designs/2026-12-12-hexagonal-completion-design.md`,
+  `docs/designs/2026-12-16-phone-dotfiles-design.md`
+- Binary-level tests: `tests/integration_serve.rs` (serve wiring with a
+  temp HOME and ephemeral port), `tests/route_policy.rs` (default-deny
+  posture: POST-only hooks, 404 for unrouted/traversal paths, settings
+  round-trip), and `tests/regression.rs` (permanent fixed-bug suite)

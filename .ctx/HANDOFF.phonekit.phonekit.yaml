@@ -1,6 +1,6 @@
 project: phonekit
 id: phoneki
-updated: 20261222.064847
+updated: 20261222.154151
 
 items:
   - id: phoneki-2
@@ -32,6 +32,10 @@ items:
     status: open
     title: Roadmap 13-15 — clipboard sync-back, page auto-refresh/favicon, Mac desktop alerts
     description: Deferred by user 2026-12-12. Clipboard sync-back (watch clipboard.txt to Mac), settings-driven auto-refresh plus emoji favicon, launchd watcher posting macOS notifications for new Notes .alerts files.
+    extra:
+      - date: 20261222.154151
+        type: note
+        note: Settings-driven status-page auto-refresh and emoji favicon landed (40651ef, page_refresh_secs config + API baseline 1507d28). Clipboard sync-back and Mac desktop alerts remain.
   - id: phoneki-9
     name: dotfiles-runtime-file-drift
     priority: P2
@@ -45,7 +49,7 @@ items:
         note: Seed manifest now denies termux-location-last.json, owntracks-last.json and owntracks-history.jsonl, and export prunes captured copies + paths.toml entries (b222898, unit test added). Remaining operator steps on the phone - mirror the deny list into the canonical phone-dotfiles repo, run an export there, re-provision.
 
 log:
-  - date: 20261222.064847
+  - date: 20261222.154151
     session: 5
     summary: >-
       Completed the three design milestones end-to-end: hexagonal completion
@@ -55,8 +59,10 @@ log:
       CI, nightly fuzz workflow (it found and fixed a non-finite GPX
       coordinate crash), proptest suite, verified Kani proofs, binary-spawn
       integration tests, seeded permanent regression suite and a cargo-deny
-      policy job. Also dropped the hardcoded tailnet IP from phonekit-mac and
-      stopped the dotfiles snapshot capturing runtime state files.
+      policy job. Also dropped the hardcoded tailnet IP from phonekit-mac,
+      stopped the dotfiles snapshot capturing runtime state files, and landed
+      settings-driven status-page auto-refresh with an emoji favicon
+      (phoneki-5 partial) plus its regenerated API baseline.
     commits:
       - sha: b857c69
         branch: develop
@@ -99,6 +105,12 @@ log:
       - sha: 08689f7
         branch: develop
       - sha: 4ea07c1
+        branch: develop
+      - sha: e2e9743
+        branch: develop
+      - sha: 40651ef
+        branch: develop
+      - sha: 1507d28
         branch: develop
   - date: 20261216.220416
     session: 4

@@ -1,19 +1,8 @@
 project: phonekit
 id: phoneki
-updated: 20261222.060517
+updated: 20261222.064847
 
 items:
-  - id: phoneki-1
-    name: generalize-mac-tunnel-default
-    priority: P1
-    status: done
-    title: Remove hardcoded phone IP fallback in phonekit-mac tunnel
-    description: tunnel() falls back to 100.72.96.9 when phone_ip is unset in ~/.swiftbar/phonekit.conf; replace with a generic placeholder so published source carries no personal tailnet IP.
-    files: [mac/src/main.rs]
-    extra:
-      - date: 20261212.142321
-        type: note
-        note: File moved to crates/phonekit-mac/src/main.rs by the workspace restructure on branch feat/rust-workspace (uncommitted at time of writing).
   - id: phoneki-2
     name: termux-boot-persistence
     priority: P1
@@ -43,34 +32,6 @@ items:
     status: open
     title: Roadmap 13-15 — clipboard sync-back, page auto-refresh/favicon, Mac desktop alerts
     description: Deferred by user 2026-12-12. Clipboard sync-back (watch clipboard.txt to Mac), settings-driven auto-refresh plus emoji favicon, launchd watcher posting macOS notifications for new Notes .alerts files.
-  - id: phoneki-6
-    name: execute-hexagonal-plan
-    priority: P1
-    status: done
-    title: Execute hexagonal-completion plan t1-t10 (GitHub issues #1-#7)
-    description: Approved design docs/designs/2026-12-12-hexagonal-completion-design.md; plan .ctx/godmode/plans/2026-12-12-hexagonal-completion.md ingested as godmode tasks t1-t10 (next runnable t1). Covers domain/infra module splits, 5 new ports, 6 services, constructor injection, HttpServer extraction, Content-Length body read.
-    files: [docs/designs/2026-12-12-hexagonal-completion-design.md, .ctx/godmode/plans/2026-12-12-hexagonal-completion.md]
-  - id: phoneki-7
-    name: approve-testing-workspace-designs
-    priority: P2
-    status: done
-    title: Review and approve testing + workspace-followups design docs, then plan milestones 2-3
-    description: docs/designs/2026-12-12-testing-dimensions-design.md (issues #8-#14) and docs/designs/2026-12-12-workspace-followups-design.md (issues #15-#16) written but not yet approved; user approved hexagonal design only on 2026-12-12. On approval, run writing-plans + ingest for each.
-    files: [docs/designs/2026-12-12-testing-dimensions-design.md, docs/designs/2026-12-12-workspace-followups-design.md]
-  - id: phoneki-8
-    name: workspace-branch-ci-green
-    priority: P1
-    status: done
-    title: Push feat/rust-workspace and get first CI run green, then open PR to main
-    description: Workspace restructure, stubs, designs and plan on feat/rust-workspace are uncommitted and never compiled (local cargo barred by CLAUDE.md; only taskit check fmt + manifest parsing verified). Push branch, fix CI fmt/clippy/nextest failures in stub tests, regenerate and commit Cargo.lock, open PR.
-    files: [Cargo.toml, .github/workflows/ci.yml]
-    extra:
-      - date: 20261212.142321
-        type: discovery
-        note: Cargo.lock is listed in .gitignore, so committing the regenerated lockfile for issue #15 needs git add -f Cargo.lock or removing that ignore entry.
-      - date: 20261216.220416
-        type: note
-        note: The workspace landed on develop with green CI (fmt/clippy/nextest); promotion is now taskit flow (develop -> staging -> release -> main), so the feat/rust-workspace PR step is superseded.
   - id: phoneki-9
     name: dotfiles-runtime-file-drift
     priority: P2
@@ -78,9 +39,13 @@ items:
     title: Stop capturing runtime state files in the dotfiles snapshot
     description: ~/termux-location-last.json (and possibly owntracks-last.json, location-history.jsonl) is runtime state captured into the phone-dotfiles snapshot, so every GPS poll flips `phonekit dotfiles status` to drift and doctor reports phone dotfiles DOWN forever. Add them to the manifest deny list, drop the captured copy from snapshot/ + paths.toml, re-provision.
     files: [dotfiles-seed/manifest.toml, crates/phonekit-infra/src/dotfiles/mod.rs]
+    extra:
+      - date: 20261222.064847
+        type: note
+        note: Seed manifest now denies termux-location-last.json, owntracks-last.json and owntracks-history.jsonl, and export prunes captured copies + paths.toml entries (b222898, unit test added). Remaining operator steps on the phone - mirror the deny list into the canonical phone-dotfiles repo, run an export there, re-provision.
 
 log:
-  - date: 20261222.060517
+  - date: 20261222.064847
     session: 5
     summary: >-
       Completed the three design milestones end-to-end: hexagonal completion
@@ -90,7 +55,51 @@ log:
       CI, nightly fuzz workflow (it found and fixed a non-finite GPX
       coordinate crash), proptest suite, verified Kani proofs, binary-spawn
       integration tests, seeded permanent regression suite and a cargo-deny
-      policy job. phoneki-6/7/8 reconciled as done.
+      policy job. Also dropped the hardcoded tailnet IP from phonekit-mac and
+      stopped the dotfiles snapshot capturing runtime state files.
+    commits:
+      - sha: b857c69
+        branch: develop
+      - sha: ca1796e
+        branch: develop
+      - sha: 9ea10f1
+        branch: develop
+      - sha: 0108a76
+        branch: develop
+      - sha: cfa4adc
+        branch: develop
+      - sha: 1339c00
+        branch: develop
+      - sha: 359aec7
+        branch: develop
+      - sha: 7a0ad0f
+        branch: develop
+      - sha: e059069
+        branch: develop
+      - sha: 05f50f0
+        branch: develop
+      - sha: 00e7773
+        branch: develop
+      - sha: 76b7c05
+        branch: develop
+      - sha: 6b2a31c
+        branch: develop
+      - sha: 90b6a91
+        branch: develop
+      - sha: 9c9a6a4
+        branch: develop
+      - sha: 339a0d7
+        branch: develop
+      - sha: 2ac586b
+        branch: develop
+      - sha: 21c9dfa9
+        branch: develop
+      - sha: b222898
+        branch: develop
+      - sha: 08689f7
+        branch: develop
+      - sha: 4ea07c1
+        branch: develop
   - date: 20261216.220416
     session: 4
     summary: >-

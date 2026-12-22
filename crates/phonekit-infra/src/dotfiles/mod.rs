@@ -1043,6 +1043,48 @@ mod tests {
     }
 
     #[test]
+    fn export_skips_runtime_state_files_and_prunes_old_copies() {
+        let (d, base) = temp_dotfiles("runtime-state");
+        // The shipped seed manifest is the deny list under test.
+        let seed = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../dotfiles-seed/manifest.toml"
+        ))
+        .expect("read seed manifest");
+        std::fs::write(d.root.join("manifest.toml"), seed).expect("install seed manifest");
+        let m = d.load_manifest().expect("manifest");
+        for name in [
+            "termux-location-last.json",
+            "owntracks-last.json",
+            "owntracks-history.jsonl",
+        ] {
+            std::fs::write(d.home.join(name), "{}\n").expect("runtime file");
+        }
+        std::fs::write(d.home.join(".bashrc"), "export EDITOR=hx\n").expect("real dotfile");
+        // Captured before the deny rule existed: export must prune it.
+        std::fs::write(
+            d.root.join("snapshot/home/termux-location-last.json"),
+            "stale",
+        )
+        .expect("stale snapshot copy");
+
+        d.export(&m).expect("export");
+
+        assert!(
+            !d.root
+                .join("snapshot/home/termux-location-last.json")
+                .exists()
+        );
+        assert!(d.root.join("snapshot/home/.bashrc").exists());
+        let paths = d.load_paths().expect("paths");
+        assert!(!paths.contains_key("home/termux-location-last.json"));
+        assert!(!paths.contains_key("home/owntracks-last.json"));
+        assert!(!paths.contains_key("home/owntracks-history.jsonl"));
+        assert!(paths.contains_key("home/.bashrc"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
     fn export_then_drift_then_apply_round_trip() {
         let (d, base) = temp_dotfiles("roundtrip");
         std::fs::create_dir_all(d.home.join(".cargo")).expect("cargo dir");

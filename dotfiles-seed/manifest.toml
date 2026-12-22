@@ -28,6 +28,11 @@ deny = [
   "*.dotfiles-bak",
   "clipboard.txt",
   "downloads/",
+  # runtime state: rewritten by every GPS poll / ingest / watch cycle,
+  # so capturing it makes `dotfiles status` drift after every event
+  "termux-location-last.json",
+  "owntracks-last.json",
+  "owntracks-history.jsonl",
   # private key material belongs in secrets.age ONLY (never plaintext snapshot)
   ".ssh/phonekit-age.key",
   ".ssh/id_ed25519",

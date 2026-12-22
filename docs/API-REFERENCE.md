@@ -85,6 +85,7 @@ RUSTUP_TOOLCHAIN=nightly-2026-08-21 cargo public-api -p phonekit-infra --simplif
 | `struct PhonekitConfig`                                              | All settings; every field optional (`Default` = unset). |
 | `fn parse_config(text: &str) -> PhonekitConfig`                      | Legacy key=value parser (`#` comments ignored).         |
 | `fn valid_quiet_secs(v: u64) -> u64`                                 | Clamp to 5..=3600.                                      |
+| `fn valid_refresh_secs(v: u64) -> u64`                               | Clamp to 5..=3600 (status-page auto-refresh).           |
 | `fn valid_geofence(cfg: &PhonekitConfig) -> Option<(f64, f64, u64)>` | (lat, lon, radius) when fully configured and in range.  |
 
 ### `render`

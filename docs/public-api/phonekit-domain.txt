@@ -74,6 +74,7 @@ pub phonekit_domain::config::PhonekitConfig::geofence_radius_m: core::option::Op
 pub phonekit_domain::config::PhonekitConfig::mac_backup_dir: core::option::Option<alloc::string::String>
 pub phonekit_domain::config::PhonekitConfig::mac_host: core::option::Option<alloc::string::String>
 pub phonekit_domain::config::PhonekitConfig::mac_key: core::option::Option<alloc::string::String>
+pub phonekit_domain::config::PhonekitConfig::page_refresh_secs: core::option::Option<u64>
 pub phonekit_domain::config::PhonekitConfig::serve_addr: core::option::Option<alloc::string::String>
 pub phonekit_domain::config::PhonekitConfig::tile_fetch_enabled: bool
 pub phonekit_domain::config::PhonekitConfig::watch_quiet_secs: core::option::Option<u64>
@@ -96,6 +97,7 @@ impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::PhonekitConfig
 pub fn phonekit_domain::config::parse_config(&str) -> phonekit_domain::PhonekitConfig
 pub fn phonekit_domain::config::valid_geofence(&phonekit_domain::PhonekitConfig) -> core::option::Option<(f64, f64, u64)>
 pub fn phonekit_domain::config::valid_quiet_secs(u64) -> u64
+pub fn phonekit_domain::config::valid_refresh_secs(u64) -> u64
 pub mod phonekit_domain::dotfiles
 pub enum phonekit_domain::dotfiles::BootstrapStep
 pub phonekit_domain::dotfiles::BootstrapStep::BringUp
@@ -516,6 +518,7 @@ pub phonekit_domain::services::status::StatusReport::generated_at: alloc::string
 pub phonekit_domain::services::status::StatusReport::location: core::option::Option<phonekit_domain::LocationFix>
 pub phonekit_domain::services::status::StatusReport::location_age_secs: core::option::Option<u64>
 pub phonekit_domain::services::status::StatusReport::notes: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::status::StatusReport::page_refresh_secs: core::option::Option<u64>
 pub phonekit_domain::services::status::StatusReport::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
 pub phonekit_domain::services::status::StatusReport::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
 pub phonekit_domain::services::status::StatusReport::thumb_cache_files: usize
@@ -549,6 +552,7 @@ pub phonekit_domain::services::status::StatusSnapshot::history: alloc::vec::Vec<
 pub phonekit_domain::services::status::StatusSnapshot::location: core::option::Option<phonekit_domain::LocationFix>
 pub phonekit_domain::services::status::StatusSnapshot::notes: alloc::vec::Vec<alloc::string::String>
 pub phonekit_domain::services::status::StatusSnapshot::now_epoch: u64
+pub phonekit_domain::services::status::StatusSnapshot::page_refresh_secs: core::option::Option<u64>
 pub phonekit_domain::services::status::StatusSnapshot::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
 pub phonekit_domain::services::status::StatusSnapshot::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
 pub phonekit_domain::services::status::StatusSnapshot::thumb_cache_files: usize
@@ -806,6 +810,7 @@ pub phonekit_domain::services::StatusReport::generated_at: alloc::string::String
 pub phonekit_domain::services::StatusReport::location: core::option::Option<phonekit_domain::LocationFix>
 pub phonekit_domain::services::StatusReport::location_age_secs: core::option::Option<u64>
 pub phonekit_domain::services::StatusReport::notes: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::StatusReport::page_refresh_secs: core::option::Option<u64>
 pub phonekit_domain::services::StatusReport::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
 pub phonekit_domain::services::StatusReport::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
 pub phonekit_domain::services::StatusReport::thumb_cache_files: usize
@@ -839,6 +844,7 @@ pub phonekit_domain::services::StatusSnapshot::history: alloc::vec::Vec<phonekit
 pub phonekit_domain::services::StatusSnapshot::location: core::option::Option<phonekit_domain::LocationFix>
 pub phonekit_domain::services::StatusSnapshot::notes: alloc::vec::Vec<alloc::string::String>
 pub phonekit_domain::services::StatusSnapshot::now_epoch: u64
+pub phonekit_domain::services::StatusSnapshot::page_refresh_secs: core::option::Option<u64>
 pub phonekit_domain::services::StatusSnapshot::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
 pub phonekit_domain::services::StatusSnapshot::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
 pub phonekit_domain::services::StatusSnapshot::thumb_cache_files: usize
@@ -919,6 +925,7 @@ pub phonekit_domain::status::StatusReport::generated_at: alloc::string::String
 pub phonekit_domain::status::StatusReport::location: core::option::Option<phonekit_domain::LocationFix>
 pub phonekit_domain::status::StatusReport::location_age_secs: core::option::Option<u64>
 pub phonekit_domain::status::StatusReport::notes: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::status::StatusReport::page_refresh_secs: core::option::Option<u64>
 pub phonekit_domain::status::StatusReport::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
 pub phonekit_domain::status::StatusReport::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
 pub phonekit_domain::status::StatusReport::thumb_cache_files: usize
@@ -952,6 +959,7 @@ pub phonekit_domain::status::StatusSnapshot::history: alloc::vec::Vec<phonekit_d
 pub phonekit_domain::status::StatusSnapshot::location: core::option::Option<phonekit_domain::LocationFix>
 pub phonekit_domain::status::StatusSnapshot::notes: alloc::vec::Vec<alloc::string::String>
 pub phonekit_domain::status::StatusSnapshot::now_epoch: u64
+pub phonekit_domain::status::StatusSnapshot::page_refresh_secs: core::option::Option<u64>
 pub phonekit_domain::status::StatusSnapshot::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
 pub phonekit_domain::status::StatusSnapshot::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
 pub phonekit_domain::status::StatusSnapshot::thumb_cache_files: usize
@@ -1285,6 +1293,7 @@ pub phonekit_domain::PhonekitConfig::geofence_radius_m: core::option::Option<u64
 pub phonekit_domain::PhonekitConfig::mac_backup_dir: core::option::Option<alloc::string::String>
 pub phonekit_domain::PhonekitConfig::mac_host: core::option::Option<alloc::string::String>
 pub phonekit_domain::PhonekitConfig::mac_key: core::option::Option<alloc::string::String>
+pub phonekit_domain::PhonekitConfig::page_refresh_secs: core::option::Option<u64>
 pub phonekit_domain::PhonekitConfig::serve_addr: core::option::Option<alloc::string::String>
 pub phonekit_domain::PhonekitConfig::tile_fetch_enabled: bool
 pub phonekit_domain::PhonekitConfig::watch_quiet_secs: core::option::Option<u64>
@@ -1370,6 +1379,7 @@ pub phonekit_domain::StatusReport::generated_at: alloc::string::String
 pub phonekit_domain::StatusReport::location: core::option::Option<phonekit_domain::LocationFix>
 pub phonekit_domain::StatusReport::location_age_secs: core::option::Option<u64>
 pub phonekit_domain::StatusReport::notes: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::StatusReport::page_refresh_secs: core::option::Option<u64>
 pub phonekit_domain::StatusReport::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
 pub phonekit_domain::StatusReport::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
 pub phonekit_domain::StatusReport::thumb_cache_files: usize
@@ -1403,6 +1413,7 @@ pub phonekit_domain::StatusSnapshot::history: alloc::vec::Vec<phonekit_domain::L
 pub phonekit_domain::StatusSnapshot::location: core::option::Option<phonekit_domain::LocationFix>
 pub phonekit_domain::StatusSnapshot::notes: alloc::vec::Vec<alloc::string::String>
 pub phonekit_domain::StatusSnapshot::now_epoch: u64
+pub phonekit_domain::StatusSnapshot::page_refresh_secs: core::option::Option<u64>
 pub phonekit_domain::StatusSnapshot::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
 pub phonekit_domain::StatusSnapshot::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
 pub phonekit_domain::StatusSnapshot::thumb_cache_files: usize
@@ -1532,5 +1543,6 @@ pub fn phonekit_domain::trip_miles(&[phonekit_domain::LocationFix], u64) -> (f64
 pub fn phonekit_domain::url_decode(&str) -> alloc::string::String
 pub fn phonekit_domain::valid_geofence(&phonekit_domain::PhonekitConfig) -> core::option::Option<(f64, f64, u64)>
 pub fn phonekit_domain::valid_quiet_secs(u64) -> u64
+pub fn phonekit_domain::valid_refresh_secs(u64) -> u64
 pub fn phonekit_domain::valid_tile(u32, u32, u32) -> bool
 pub type phonekit_domain::Snapshot = std::collections::hash::map::HashMap<std::path::PathBuf, (u64, std::time::SystemTime)>

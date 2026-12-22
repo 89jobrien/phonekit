@@ -1,0 +1,514 @@
+pub mod phonekit_infra
+pub mod phonekit_infra::bringup
+pub enum phonekit_infra::bringup::UpStep
+pub phonekit_infra::bringup::UpStep::SpawnService(&'static str)
+pub phonekit_infra::bringup::UpStep::StartRunsvdir(std::path::PathBuf)
+pub phonekit_infra::bringup::UpStep::SvUp(alloc::vec::Vec<&'static str>)
+pub phonekit_infra::bringup::UpStep::VerifyHealth(alloc::string::String)
+pub phonekit_infra::bringup::UpStep::WakeLock
+impl core::clone::Clone for phonekit_infra::bringup::UpStep
+pub fn phonekit_infra::bringup::UpStep::clone(&self) -> phonekit_infra::bringup::UpStep
+impl core::cmp::Eq for phonekit_infra::bringup::UpStep
+impl core::cmp::PartialEq for phonekit_infra::bringup::UpStep
+pub fn phonekit_infra::bringup::UpStep::eq(&self, &phonekit_infra::bringup::UpStep) -> bool
+impl core::fmt::Debug for phonekit_infra::bringup::UpStep
+pub fn phonekit_infra::bringup::UpStep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_infra::bringup::UpStep
+impl core::marker::Freeze for phonekit_infra::bringup::UpStep
+impl core::marker::Send for phonekit_infra::bringup::UpStep
+impl core::marker::Sync for phonekit_infra::bringup::UpStep
+impl core::marker::Unpin for phonekit_infra::bringup::UpStep
+impl core::marker::UnsafeUnpin for phonekit_infra::bringup::UpStep
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::bringup::UpStep
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::bringup::UpStep
+pub struct phonekit_infra::bringup::UpState
+pub phonekit_infra::bringup::UpState::probe_addr: alloc::string::String
+pub phonekit_infra::bringup::UpState::runsvdir_available: bool
+pub phonekit_infra::bringup::UpState::runsvdir_running: bool
+pub phonekit_infra::bringup::UpState::serve_service: bool
+pub phonekit_infra::bringup::UpState::service_dir: std::path::PathBuf
+pub phonekit_infra::bringup::UpState::sv_available: bool
+pub phonekit_infra::bringup::UpState::wake_lock_available: bool
+pub phonekit_infra::bringup::UpState::watch_service: bool
+impl core::clone::Clone for phonekit_infra::bringup::UpState
+pub fn phonekit_infra::bringup::UpState::clone(&self) -> phonekit_infra::bringup::UpState
+impl core::fmt::Debug for phonekit_infra::bringup::UpState
+pub fn phonekit_infra::bringup::UpState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for phonekit_infra::bringup::UpState
+impl core::marker::Send for phonekit_infra::bringup::UpState
+impl core::marker::Sync for phonekit_infra::bringup::UpState
+impl core::marker::Unpin for phonekit_infra::bringup::UpState
+impl core::marker::UnsafeUnpin for phonekit_infra::bringup::UpState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::bringup::UpState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::bringup::UpState
+pub const phonekit_infra::bringup::SERVE_SERVICE: &str
+pub const phonekit_infra::bringup::WATCH_SERVICE: &str
+pub fn phonekit_infra::bringup::bring_up() -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::bringup::health_probe_addr(&str) -> alloc::string::String
+pub fn phonekit_infra::bringup::plan_up(&phonekit_infra::bringup::UpState) -> alloc::vec::Vec<phonekit_infra::bringup::UpStep>
+pub mod phonekit_infra::config_store
+pub struct phonekit_infra::config_store::FileConfigStore
+impl phonekit_infra::config_store::FileConfigStore
+pub fn phonekit_infra::config_store::FileConfigStore::load_or_default(&self) -> phonekit_domain::config::PhonekitConfig
+pub fn phonekit_infra::config_store::FileConfigStore::new(std::path::PathBuf, std::path::PathBuf) -> Self
+impl phonekit_domain::ports::ConfigStore for phonekit_infra::config_store::FileConfigStore
+pub fn phonekit_infra::config_store::FileConfigStore::load(&self) -> core::result::Result<phonekit_domain::config::PhonekitConfig, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::config_store::FileConfigStore::save(&self, &phonekit_domain::config::PhonekitConfig) -> core::result::Result<(), phonekit_domain::PhonekitError>
+impl core::marker::Freeze for phonekit_infra::config_store::FileConfigStore
+impl core::marker::Send for phonekit_infra::config_store::FileConfigStore
+impl core::marker::Sync for phonekit_infra::config_store::FileConfigStore
+impl core::marker::Unpin for phonekit_infra::config_store::FileConfigStore
+impl core::marker::UnsafeUnpin for phonekit_infra::config_store::FileConfigStore
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::config_store::FileConfigStore
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::config_store::FileConfigStore
+pub fn phonekit_infra::config_store::parse_toml_config(&str) -> core::option::Option<phonekit_domain::config::PhonekitConfig>
+pub fn phonekit_infra::config_store::read_config() -> phonekit_domain::config::PhonekitConfig
+pub fn phonekit_infra::config_store::write_config(&phonekit_domain::config::PhonekitConfig) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub mod phonekit_infra::dotfiles
+pub struct phonekit_infra::dotfiles::Dotfiles
+impl phonekit_infra::dotfiles::Dotfiles
+pub fn phonekit_infra::dotfiles::Dotfiles::apply(&self, &phonekit_infra::dotfiles::Manifest, &[phonekit_domain::services::dotfiles::BootstrapStep]) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::dotfiles::Dotfiles::restore_secrets(&self, &phonekit_infra::dotfiles::Manifest) -> core::result::Result<(), phonekit_domain::PhonekitError>
+impl phonekit_infra::dotfiles::Dotfiles
+pub fn phonekit_infra::dotfiles::Dotfiles::copy_file(&std::path::Path, &std::path::Path, u32) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::dotfiles::Dotfiles::load_manifest(&self) -> core::result::Result<phonekit_infra::dotfiles::Manifest, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::dotfiles::Dotfiles::load_paths(&self) -> core::result::Result<phonekit_infra::dotfiles::PathsManifest, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::dotfiles::Dotfiles::new(std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) -> Self
+pub fn phonekit_infra::dotfiles::Dotfiles::observe(&self, &phonekit_infra::dotfiles::Manifest, &phonekit_infra::dotfiles::PathsManifest) -> core::result::Result<phonekit_domain::services::dotfiles::BootstrapState, phonekit_domain::PhonekitError>
+impl phonekit_infra::dotfiles::Dotfiles
+pub fn phonekit_infra::dotfiles::Dotfiles::export(&self, &phonekit_infra::dotfiles::Manifest) -> core::result::Result<phonekit_infra::dotfiles::ExportReport, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::dotfiles::Dotfiles::status_json(&self, &phonekit_domain::services::dotfiles::BootstrapState) -> alloc::string::String
+impl core::marker::Freeze for phonekit_infra::dotfiles::Dotfiles
+impl core::marker::Send for phonekit_infra::dotfiles::Dotfiles
+impl core::marker::Sync for phonekit_infra::dotfiles::Dotfiles
+impl core::marker::Unpin for phonekit_infra::dotfiles::Dotfiles
+impl core::marker::UnsafeUnpin for phonekit_infra::dotfiles::Dotfiles
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::dotfiles::Dotfiles
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::dotfiles::Dotfiles
+pub struct phonekit_infra::dotfiles::ExportReport
+pub phonekit_infra::dotfiles::ExportReport::review_lines: alloc::vec::Vec<alloc::string::String>
+pub phonekit_infra::dotfiles::ExportReport::written: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for phonekit_infra::dotfiles::ExportReport
+pub fn phonekit_infra::dotfiles::ExportReport::clone(&self) -> phonekit_infra::dotfiles::ExportReport
+impl core::cmp::Eq for phonekit_infra::dotfiles::ExportReport
+impl core::cmp::PartialEq for phonekit_infra::dotfiles::ExportReport
+pub fn phonekit_infra::dotfiles::ExportReport::eq(&self, &phonekit_infra::dotfiles::ExportReport) -> bool
+impl core::fmt::Debug for phonekit_infra::dotfiles::ExportReport
+pub fn phonekit_infra::dotfiles::ExportReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_infra::dotfiles::ExportReport
+impl core::marker::Freeze for phonekit_infra::dotfiles::ExportReport
+impl core::marker::Send for phonekit_infra::dotfiles::ExportReport
+impl core::marker::Sync for phonekit_infra::dotfiles::ExportReport
+impl core::marker::Unpin for phonekit_infra::dotfiles::ExportReport
+impl core::marker::UnsafeUnpin for phonekit_infra::dotfiles::ExportReport
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::dotfiles::ExportReport
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::dotfiles::ExportReport
+pub struct phonekit_infra::dotfiles::Manifest
+pub phonekit_infra::dotfiles::Manifest::checklist: alloc::vec::Vec<alloc::string::String>
+pub phonekit_infra::dotfiles::Manifest::deny: alloc::vec::Vec<alloc::string::String>
+pub phonekit_infra::dotfiles::Manifest::repos: alloc::vec::Vec<phonekit_infra::dotfiles::ManifestRepo>
+pub phonekit_infra::dotfiles::Manifest::secrets: core::option::Option<phonekit_infra::dotfiles::ManifestSecrets>
+impl core::clone::Clone for phonekit_infra::dotfiles::Manifest
+pub fn phonekit_infra::dotfiles::Manifest::clone(&self) -> phonekit_infra::dotfiles::Manifest
+impl core::default::Default for phonekit_infra::dotfiles::Manifest
+pub fn phonekit_infra::dotfiles::Manifest::default() -> phonekit_infra::dotfiles::Manifest
+impl core::fmt::Debug for phonekit_infra::dotfiles::Manifest
+pub fn phonekit_infra::dotfiles::Manifest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'de> serde_core::de::Deserialize<'de> for phonekit_infra::dotfiles::Manifest
+pub fn phonekit_infra::dotfiles::Manifest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for phonekit_infra::dotfiles::Manifest
+impl core::marker::Send for phonekit_infra::dotfiles::Manifest
+impl core::marker::Sync for phonekit_infra::dotfiles::Manifest
+impl core::marker::Unpin for phonekit_infra::dotfiles::Manifest
+impl core::marker::UnsafeUnpin for phonekit_infra::dotfiles::Manifest
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::dotfiles::Manifest
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::dotfiles::Manifest
+pub struct phonekit_infra::dotfiles::ManifestRepo
+pub phonekit_infra::dotfiles::ManifestRepo::branch: alloc::string::String
+pub phonekit_infra::dotfiles::ManifestRepo::name: alloc::string::String
+pub phonekit_infra::dotfiles::ManifestRepo::path: alloc::string::String
+pub phonekit_infra::dotfiles::ManifestRepo::url: alloc::string::String
+impl core::clone::Clone for phonekit_infra::dotfiles::ManifestRepo
+pub fn phonekit_infra::dotfiles::ManifestRepo::clone(&self) -> phonekit_infra::dotfiles::ManifestRepo
+impl core::fmt::Debug for phonekit_infra::dotfiles::ManifestRepo
+pub fn phonekit_infra::dotfiles::ManifestRepo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'de> serde_core::de::Deserialize<'de> for phonekit_infra::dotfiles::ManifestRepo
+pub fn phonekit_infra::dotfiles::ManifestRepo::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for phonekit_infra::dotfiles::ManifestRepo
+impl core::marker::Send for phonekit_infra::dotfiles::ManifestRepo
+impl core::marker::Sync for phonekit_infra::dotfiles::ManifestRepo
+impl core::marker::Unpin for phonekit_infra::dotfiles::ManifestRepo
+impl core::marker::UnsafeUnpin for phonekit_infra::dotfiles::ManifestRepo
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::dotfiles::ManifestRepo
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::dotfiles::ManifestRepo
+pub struct phonekit_infra::dotfiles::ManifestSecrets
+pub phonekit_infra::dotfiles::ManifestSecrets::bundle: alloc::string::String
+pub phonekit_infra::dotfiles::ManifestSecrets::pubkey: alloc::string::String
+impl core::clone::Clone for phonekit_infra::dotfiles::ManifestSecrets
+pub fn phonekit_infra::dotfiles::ManifestSecrets::clone(&self) -> phonekit_infra::dotfiles::ManifestSecrets
+impl core::default::Default for phonekit_infra::dotfiles::ManifestSecrets
+pub fn phonekit_infra::dotfiles::ManifestSecrets::default() -> phonekit_infra::dotfiles::ManifestSecrets
+impl core::fmt::Debug for phonekit_infra::dotfiles::ManifestSecrets
+pub fn phonekit_infra::dotfiles::ManifestSecrets::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'de> serde_core::de::Deserialize<'de> for phonekit_infra::dotfiles::ManifestSecrets
+pub fn phonekit_infra::dotfiles::ManifestSecrets::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for phonekit_infra::dotfiles::ManifestSecrets
+impl core::marker::Send for phonekit_infra::dotfiles::ManifestSecrets
+impl core::marker::Sync for phonekit_infra::dotfiles::ManifestSecrets
+impl core::marker::Unpin for phonekit_infra::dotfiles::ManifestSecrets
+impl core::marker::UnsafeUnpin for phonekit_infra::dotfiles::ManifestSecrets
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::dotfiles::ManifestSecrets
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::dotfiles::ManifestSecrets
+pub struct phonekit_infra::dotfiles::PathRecord
+pub phonekit_infra::dotfiles::PathRecord::mode: u32
+pub phonekit_infra::dotfiles::PathRecord::sha256: alloc::string::String
+pub phonekit_infra::dotfiles::PathRecord::size: u64
+impl core::clone::Clone for phonekit_infra::dotfiles::PathRecord
+pub fn phonekit_infra::dotfiles::PathRecord::clone(&self) -> phonekit_infra::dotfiles::PathRecord
+impl core::fmt::Debug for phonekit_infra::dotfiles::PathRecord
+pub fn phonekit_infra::dotfiles::PathRecord::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for phonekit_infra::dotfiles::PathRecord
+pub fn phonekit_infra::dotfiles::PathRecord::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for phonekit_infra::dotfiles::PathRecord
+pub fn phonekit_infra::dotfiles::PathRecord::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for phonekit_infra::dotfiles::PathRecord
+impl core::marker::Send for phonekit_infra::dotfiles::PathRecord
+impl core::marker::Sync for phonekit_infra::dotfiles::PathRecord
+impl core::marker::Unpin for phonekit_infra::dotfiles::PathRecord
+impl core::marker::UnsafeUnpin for phonekit_infra::dotfiles::PathRecord
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::dotfiles::PathRecord
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::dotfiles::PathRecord
+pub const phonekit_infra::dotfiles::DEFAULT_DOTFILES_DIRNAME: &str
+pub fn phonekit_infra::dotfiles::bootstrap(std::path::PathBuf, bool) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::dotfiles::default_dotfiles_root() -> std::path::PathBuf
+pub fn phonekit_infra::dotfiles::denied(&str, &[alloc::string::String]) -> bool
+pub fn phonekit_infra::dotfiles::dotfiles_export(std::path::PathBuf) -> core::result::Result<phonekit_infra::dotfiles::ExportReport, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::dotfiles::dotfiles_status(std::path::PathBuf, bool) -> core::result::Result<alloc::string::String, phonekit_domain::PhonekitError>
+pub type phonekit_infra::dotfiles::PathsManifest = alloc::collections::btree::map::BTreeMap<alloc::string::String, phonekit_infra::dotfiles::PathRecord>
+pub mod phonekit_infra::exif
+pub struct phonekit_infra::exif::KamadakExifExtractor
+impl phonekit_domain::ports::ExifExtractor for phonekit_infra::exif::KamadakExifExtractor
+pub fn phonekit_infra::exif::KamadakExifExtractor::extract(&self, &std::path::Path) -> phonekit_domain::ports::ExifInfo
+impl core::marker::Freeze for phonekit_infra::exif::KamadakExifExtractor
+impl core::marker::Send for phonekit_infra::exif::KamadakExifExtractor
+impl core::marker::Sync for phonekit_infra::exif::KamadakExifExtractor
+impl core::marker::Unpin for phonekit_infra::exif::KamadakExifExtractor
+impl core::marker::UnsafeUnpin for phonekit_infra::exif::KamadakExifExtractor
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::exif::KamadakExifExtractor
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::exif::KamadakExifExtractor
+pub fn phonekit_infra::exif::extract_exif(&std::path::Path) -> phonekit_domain::ports::ExifInfo
+pub mod phonekit_infra::fs
+pub struct phonekit_infra::fs::FilesystemScanner
+impl phonekit_domain::ports::DirectoryScanner for phonekit_infra::fs::FilesystemScanner
+pub fn phonekit_infra::fs::FilesystemScanner::scan(&self, &std::path::Path) -> phonekit_domain::watch::Snapshot
+impl core::marker::Freeze for phonekit_infra::fs::FilesystemScanner
+impl core::marker::Send for phonekit_infra::fs::FilesystemScanner
+impl core::marker::Sync for phonekit_infra::fs::FilesystemScanner
+impl core::marker::Unpin for phonekit_infra::fs::FilesystemScanner
+impl core::marker::UnsafeUnpin for phonekit_infra::fs::FilesystemScanner
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::fs::FilesystemScanner
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::fs::FilesystemScanner
+pub fn phonekit_infra::fs::append_line(&std::path::Path, &str) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::fs::dir_total_bytes(&std::path::Path) -> u64
+pub fn phonekit_infra::fs::hash_dupes(&[std::path::PathBuf]) -> std::collections::hash::map::HashMap<alloc::string::String, alloc::vec::Vec<alloc::string::String>>
+pub fn phonekit_infra::fs::move_to_quarantine(&[alloc::string::String]) -> core::result::Result<usize, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::fs::rotate_if_large(&std::path::Path, u64) -> core::result::Result<bool, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::fs::scan(&std::path::Path) -> phonekit_domain::watch::Snapshot
+pub fn phonekit_infra::fs::write_alert(&str, &str) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub mod phonekit_infra::http
+pub struct phonekit_infra::http::HttpServer
+impl phonekit_infra::http::HttpServer
+pub fn phonekit_infra::http::HttpServer::new(phonekit_infra::config_store::FileConfigStore, phonekit_infra::location::FileLocationHistory, phonekit_infra::status::TermuxStatusSource, phonekit_infra::termux::TermuxBatteryProbe, alloc::string::String, std::path::PathBuf) -> Self
+impl phonekit_infra::http::HttpServer
+pub fn phonekit_infra::http::HttpServer::serve(&self) -> core::result::Result<(), phonekit_domain::PhonekitError>
+impl core::marker::Freeze for phonekit_infra::http::HttpServer
+impl core::marker::Send for phonekit_infra::http::HttpServer
+impl core::marker::Sync for phonekit_infra::http::HttpServer
+impl core::marker::Unpin for phonekit_infra::http::HttpServer
+impl core::marker::UnsafeUnpin for phonekit_infra::http::HttpServer
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::http::HttpServer
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::http::HttpServer
+pub fn phonekit_infra::http::gallery_entries() -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_infra::http::render_note_at(&std::path::Path, &str) -> core::option::Option<alloc::string::String>
+pub fn phonekit_infra::http::serve() -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub mod phonekit_infra::location
+pub struct phonekit_infra::location::FileLocationHistory
+impl phonekit_infra::location::FileLocationHistory
+pub fn phonekit_infra::location::FileLocationHistory::new(std::path::PathBuf) -> Self
+impl core::clone::Clone for phonekit_infra::location::FileLocationHistory
+pub fn phonekit_infra::location::FileLocationHistory::clone(&self) -> phonekit_infra::location::FileLocationHistory
+impl phonekit_domain::ports::LocationHistory for phonekit_infra::location::FileLocationHistory
+pub fn phonekit_infra::location::FileLocationHistory::append(&self, &phonekit_domain::location::LocationFix) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::location::FileLocationHistory::history(&self) -> alloc::vec::Vec<phonekit_domain::location::LocationFix>
+pub fn phonekit_infra::location::FileLocationHistory::latest(&self) -> core::option::Option<phonekit_domain::location::LocationFix>
+impl core::marker::Freeze for phonekit_infra::location::FileLocationHistory
+impl core::marker::Send for phonekit_infra::location::FileLocationHistory
+impl core::marker::Sync for phonekit_infra::location::FileLocationHistory
+impl core::marker::Unpin for phonekit_infra::location::FileLocationHistory
+impl core::marker::UnsafeUnpin for phonekit_infra::location::FileLocationHistory
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::location::FileLocationHistory
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::location::FileLocationHistory
+pub fn phonekit_infra::location::latest_location() -> core::option::Option<phonekit_domain::location::LocationFix>
+pub mod phonekit_infra::location_store
+pub struct phonekit_infra::location_store::LocationStore
+impl phonekit_infra::location_store::LocationStore
+pub fn phonekit_infra::location_store::LocationStore::all(&self) -> core::result::Result<alloc::vec::Vec<phonekit_domain::location_record::LocationRecord>, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::location_store::LocationStore::count(&self) -> core::result::Result<usize, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::location_store::LocationStore::history(&self, usize) -> core::result::Result<alloc::vec::Vec<phonekit_domain::location_record::LocationRecord>, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::location_store::LocationStore::import_jsonl(&self, &std::path::Path, phonekit_domain::location_record::LocationSource, &str) -> core::result::Result<usize, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::location_store::LocationStore::insert(&self, &phonekit_domain::location_record::LocationRecord, bool) -> core::result::Result<bool, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::location_store::LocationStore::latest(&self) -> core::result::Result<core::option::Option<phonekit_domain::location_record::LocationRecord>, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::location_store::LocationStore::latest_by_source(&self, phonekit_domain::location_record::LocationSource) -> core::result::Result<core::option::Option<phonekit_domain::location_record::LocationRecord>, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::location_store::LocationStore::mark_synced(&self, &[alloc::string::String]) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::location_store::LocationStore::open(&std::path::Path) -> core::result::Result<Self, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::location_store::LocationStore::unsynced(&self, usize) -> core::result::Result<alloc::vec::Vec<phonekit_domain::location_record::LocationRecord>, phonekit_domain::PhonekitError>
+impl !core::marker::Freeze for phonekit_infra::location_store::LocationStore
+impl core::marker::Send for phonekit_infra::location_store::LocationStore
+impl !core::marker::Sync for phonekit_infra::location_store::LocationStore
+impl core::marker::Unpin for phonekit_infra::location_store::LocationStore
+impl core::marker::UnsafeUnpin for phonekit_infra::location_store::LocationStore
+impl !core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::location_store::LocationStore
+impl !core::panic::unwind_safe::UnwindSafe for phonekit_infra::location_store::LocationStore
+pub const phonekit_infra::location_store::MAC_INGEST_PORT: u16
+pub fn phonekit_infra::location_store::mac_ingest_addr() -> core::option::Option<alloc::string::String>
+pub fn phonekit_infra::location_store::phone_location_store() -> core::result::Result<phonekit_infra::location_store::LocationStore, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::location_store::record_from_json(&serde_json::value::Value) -> core::option::Option<phonekit_domain::location_record::LocationRecord>
+pub fn phonekit_infra::location_store::record_location(&phonekit_domain::location::LocationFix, phonekit_domain::location_record::LocationSource) -> usize
+pub fn phonekit_infra::location_store::record_to_json(&phonekit_domain::location_record::LocationRecord) -> alloc::string::String
+pub fn phonekit_infra::location_store::sync_location_outbox(&phonekit_infra::location_store::LocationStore) -> core::result::Result<usize, phonekit_domain::PhonekitError>
+pub mod phonekit_infra::ops
+pub fn phonekit_infra::ops::bwtest() -> core::result::Result<alloc::string::String, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::ops::git_backup() -> core::result::Result<usize, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::ops::make_qr_png(&str) -> core::result::Result<std::path::PathBuf, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::ops::net_addrs() -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub fn phonekit_infra::ops::ship_logs() -> core::result::Result<usize, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::ops::storage_rows() -> alloc::vec::Vec<(alloc::string::String, u64)>
+pub mod phonekit_infra::rsync
+pub struct phonekit_infra::rsync::RsyncPhotoSync
+impl phonekit_infra::rsync::RsyncPhotoSync
+pub fn phonekit_infra::rsync::RsyncPhotoSync::from_config() -> Self
+pub fn phonekit_infra::rsync::RsyncPhotoSync::new(alloc::string::String, alloc::string::String, alloc::string::String) -> Self
+impl phonekit_domain::ports::PhotoSync for phonekit_infra::rsync::RsyncPhotoSync
+pub fn phonekit_infra::rsync::RsyncPhotoSync::sync(&self, &std::path::Path, &[std::path::PathBuf]) -> core::result::Result<(), phonekit_domain::PhonekitError>
+impl core::marker::Freeze for phonekit_infra::rsync::RsyncPhotoSync
+impl core::marker::Send for phonekit_infra::rsync::RsyncPhotoSync
+impl core::marker::Sync for phonekit_infra::rsync::RsyncPhotoSync
+impl core::marker::Unpin for phonekit_infra::rsync::RsyncPhotoSync
+impl core::marker::UnsafeUnpin for phonekit_infra::rsync::RsyncPhotoSync
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::rsync::RsyncPhotoSync
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::rsync::RsyncPhotoSync
+pub fn phonekit_infra::rsync::rsync_to_mac(&std::path::Path, &[std::path::PathBuf], &str) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::rsync::sync_all_now() -> core::result::Result<usize, phonekit_domain::PhonekitError>
+pub mod phonekit_infra::status
+pub struct phonekit_infra::status::TermuxStatusSource
+impl phonekit_infra::status::TermuxStatusSource
+pub fn phonekit_infra::status::TermuxStatusSource::new(std::path::PathBuf) -> Self
+impl phonekit_domain::ports::StatusSource for phonekit_infra::status::TermuxStatusSource
+pub fn phonekit_infra::status::TermuxStatusSource::snapshot(&self) -> phonekit_domain::services::status::StatusSnapshot
+impl core::marker::Freeze for phonekit_infra::status::TermuxStatusSource
+impl core::marker::Send for phonekit_infra::status::TermuxStatusSource
+impl core::marker::Sync for phonekit_infra::status::TermuxStatusSource
+impl core::marker::Unpin for phonekit_infra::status::TermuxStatusSource
+impl core::marker::UnsafeUnpin for phonekit_infra::status::TermuxStatusSource
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::status::TermuxStatusSource
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::status::TermuxStatusSource
+pub fn phonekit_infra::status::gather_status() -> phonekit_domain::services::status::StatusReport
+pub mod phonekit_infra::termux
+pub struct phonekit_infra::termux::TermuxBatteryProbe
+impl phonekit_domain::ports::BatteryProbe for phonekit_infra::termux::TermuxBatteryProbe
+pub fn phonekit_infra::termux::TermuxBatteryProbe::read(&self) -> core::result::Result<phonekit_domain::battery::BatteryReading, phonekit_domain::PhonekitError>
+impl core::marker::Freeze for phonekit_infra::termux::TermuxBatteryProbe
+impl core::marker::Send for phonekit_infra::termux::TermuxBatteryProbe
+impl core::marker::Sync for phonekit_infra::termux::TermuxBatteryProbe
+impl core::marker::Unpin for phonekit_infra::termux::TermuxBatteryProbe
+impl core::marker::UnsafeUnpin for phonekit_infra::termux::TermuxBatteryProbe
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::termux::TermuxBatteryProbe
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::termux::TermuxBatteryProbe
+pub fn phonekit_infra::termux::clipboard_get() -> core::result::Result<alloc::string::String, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::termux::clipboard_set(&str) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::termux::poll_termux_location(&str) -> core::result::Result<phonekit_domain::location::LocationFix, phonekit_domain::PhonekitError>
+pub mod phonekit_infra::tiles
+pub struct phonekit_infra::Dotfiles
+impl phonekit_infra::dotfiles::Dotfiles
+pub fn phonekit_infra::dotfiles::Dotfiles::apply(&self, &phonekit_infra::dotfiles::Manifest, &[phonekit_domain::services::dotfiles::BootstrapStep]) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::dotfiles::Dotfiles::restore_secrets(&self, &phonekit_infra::dotfiles::Manifest) -> core::result::Result<(), phonekit_domain::PhonekitError>
+impl phonekit_infra::dotfiles::Dotfiles
+pub fn phonekit_infra::dotfiles::Dotfiles::copy_file(&std::path::Path, &std::path::Path, u32) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::dotfiles::Dotfiles::load_manifest(&self) -> core::result::Result<phonekit_infra::dotfiles::Manifest, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::dotfiles::Dotfiles::load_paths(&self) -> core::result::Result<phonekit_infra::dotfiles::PathsManifest, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::dotfiles::Dotfiles::new(std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) -> Self
+pub fn phonekit_infra::dotfiles::Dotfiles::observe(&self, &phonekit_infra::dotfiles::Manifest, &phonekit_infra::dotfiles::PathsManifest) -> core::result::Result<phonekit_domain::services::dotfiles::BootstrapState, phonekit_domain::PhonekitError>
+impl phonekit_infra::dotfiles::Dotfiles
+pub fn phonekit_infra::dotfiles::Dotfiles::export(&self, &phonekit_infra::dotfiles::Manifest) -> core::result::Result<phonekit_infra::dotfiles::ExportReport, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::dotfiles::Dotfiles::status_json(&self, &phonekit_domain::services::dotfiles::BootstrapState) -> alloc::string::String
+impl core::marker::Freeze for phonekit_infra::dotfiles::Dotfiles
+impl core::marker::Send for phonekit_infra::dotfiles::Dotfiles
+impl core::marker::Sync for phonekit_infra::dotfiles::Dotfiles
+impl core::marker::Unpin for phonekit_infra::dotfiles::Dotfiles
+impl core::marker::UnsafeUnpin for phonekit_infra::dotfiles::Dotfiles
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::dotfiles::Dotfiles
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::dotfiles::Dotfiles
+pub struct phonekit_infra::ExportReport
+pub phonekit_infra::ExportReport::review_lines: alloc::vec::Vec<alloc::string::String>
+pub phonekit_infra::ExportReport::written: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for phonekit_infra::dotfiles::ExportReport
+pub fn phonekit_infra::dotfiles::ExportReport::clone(&self) -> phonekit_infra::dotfiles::ExportReport
+impl core::cmp::Eq for phonekit_infra::dotfiles::ExportReport
+impl core::cmp::PartialEq for phonekit_infra::dotfiles::ExportReport
+pub fn phonekit_infra::dotfiles::ExportReport::eq(&self, &phonekit_infra::dotfiles::ExportReport) -> bool
+impl core::fmt::Debug for phonekit_infra::dotfiles::ExportReport
+pub fn phonekit_infra::dotfiles::ExportReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_infra::dotfiles::ExportReport
+impl core::marker::Freeze for phonekit_infra::dotfiles::ExportReport
+impl core::marker::Send for phonekit_infra::dotfiles::ExportReport
+impl core::marker::Sync for phonekit_infra::dotfiles::ExportReport
+impl core::marker::Unpin for phonekit_infra::dotfiles::ExportReport
+impl core::marker::UnsafeUnpin for phonekit_infra::dotfiles::ExportReport
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::dotfiles::ExportReport
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::dotfiles::ExportReport
+pub struct phonekit_infra::FileLocationHistory
+impl phonekit_infra::location::FileLocationHistory
+pub fn phonekit_infra::location::FileLocationHistory::new(std::path::PathBuf) -> Self
+impl core::clone::Clone for phonekit_infra::location::FileLocationHistory
+pub fn phonekit_infra::location::FileLocationHistory::clone(&self) -> phonekit_infra::location::FileLocationHistory
+impl phonekit_domain::ports::LocationHistory for phonekit_infra::location::FileLocationHistory
+pub fn phonekit_infra::location::FileLocationHistory::append(&self, &phonekit_domain::location::LocationFix) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::location::FileLocationHistory::history(&self) -> alloc::vec::Vec<phonekit_domain::location::LocationFix>
+pub fn phonekit_infra::location::FileLocationHistory::latest(&self) -> core::option::Option<phonekit_domain::location::LocationFix>
+impl core::marker::Freeze for phonekit_infra::location::FileLocationHistory
+impl core::marker::Send for phonekit_infra::location::FileLocationHistory
+impl core::marker::Sync for phonekit_infra::location::FileLocationHistory
+impl core::marker::Unpin for phonekit_infra::location::FileLocationHistory
+impl core::marker::UnsafeUnpin for phonekit_infra::location::FileLocationHistory
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::location::FileLocationHistory
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::location::FileLocationHistory
+pub struct phonekit_infra::FilesystemScanner
+impl phonekit_domain::ports::DirectoryScanner for phonekit_infra::fs::FilesystemScanner
+pub fn phonekit_infra::fs::FilesystemScanner::scan(&self, &std::path::Path) -> phonekit_domain::watch::Snapshot
+impl core::marker::Freeze for phonekit_infra::fs::FilesystemScanner
+impl core::marker::Send for phonekit_infra::fs::FilesystemScanner
+impl core::marker::Sync for phonekit_infra::fs::FilesystemScanner
+impl core::marker::Unpin for phonekit_infra::fs::FilesystemScanner
+impl core::marker::UnsafeUnpin for phonekit_infra::fs::FilesystemScanner
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::fs::FilesystemScanner
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::fs::FilesystemScanner
+pub struct phonekit_infra::KamadakExifExtractor
+impl phonekit_domain::ports::ExifExtractor for phonekit_infra::exif::KamadakExifExtractor
+pub fn phonekit_infra::exif::KamadakExifExtractor::extract(&self, &std::path::Path) -> phonekit_domain::ports::ExifInfo
+impl core::marker::Freeze for phonekit_infra::exif::KamadakExifExtractor
+impl core::marker::Send for phonekit_infra::exif::KamadakExifExtractor
+impl core::marker::Sync for phonekit_infra::exif::KamadakExifExtractor
+impl core::marker::Unpin for phonekit_infra::exif::KamadakExifExtractor
+impl core::marker::UnsafeUnpin for phonekit_infra::exif::KamadakExifExtractor
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::exif::KamadakExifExtractor
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::exif::KamadakExifExtractor
+pub struct phonekit_infra::Manifest
+pub phonekit_infra::Manifest::checklist: alloc::vec::Vec<alloc::string::String>
+pub phonekit_infra::Manifest::deny: alloc::vec::Vec<alloc::string::String>
+pub phonekit_infra::Manifest::repos: alloc::vec::Vec<phonekit_infra::dotfiles::ManifestRepo>
+pub phonekit_infra::Manifest::secrets: core::option::Option<phonekit_infra::dotfiles::ManifestSecrets>
+impl core::clone::Clone for phonekit_infra::dotfiles::Manifest
+pub fn phonekit_infra::dotfiles::Manifest::clone(&self) -> phonekit_infra::dotfiles::Manifest
+impl core::default::Default for phonekit_infra::dotfiles::Manifest
+pub fn phonekit_infra::dotfiles::Manifest::default() -> phonekit_infra::dotfiles::Manifest
+impl core::fmt::Debug for phonekit_infra::dotfiles::Manifest
+pub fn phonekit_infra::dotfiles::Manifest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'de> serde_core::de::Deserialize<'de> for phonekit_infra::dotfiles::Manifest
+pub fn phonekit_infra::dotfiles::Manifest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for phonekit_infra::dotfiles::Manifest
+impl core::marker::Send for phonekit_infra::dotfiles::Manifest
+impl core::marker::Sync for phonekit_infra::dotfiles::Manifest
+impl core::marker::Unpin for phonekit_infra::dotfiles::Manifest
+impl core::marker::UnsafeUnpin for phonekit_infra::dotfiles::Manifest
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::dotfiles::Manifest
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::dotfiles::Manifest
+pub struct phonekit_infra::PathRecord
+pub phonekit_infra::PathRecord::mode: u32
+pub phonekit_infra::PathRecord::sha256: alloc::string::String
+pub phonekit_infra::PathRecord::size: u64
+impl core::clone::Clone for phonekit_infra::dotfiles::PathRecord
+pub fn phonekit_infra::dotfiles::PathRecord::clone(&self) -> phonekit_infra::dotfiles::PathRecord
+impl core::fmt::Debug for phonekit_infra::dotfiles::PathRecord
+pub fn phonekit_infra::dotfiles::PathRecord::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for phonekit_infra::dotfiles::PathRecord
+pub fn phonekit_infra::dotfiles::PathRecord::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for phonekit_infra::dotfiles::PathRecord
+pub fn phonekit_infra::dotfiles::PathRecord::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for phonekit_infra::dotfiles::PathRecord
+impl core::marker::Send for phonekit_infra::dotfiles::PathRecord
+impl core::marker::Sync for phonekit_infra::dotfiles::PathRecord
+impl core::marker::Unpin for phonekit_infra::dotfiles::PathRecord
+impl core::marker::UnsafeUnpin for phonekit_infra::dotfiles::PathRecord
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::dotfiles::PathRecord
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::dotfiles::PathRecord
+pub struct phonekit_infra::RsyncPhotoSync
+impl phonekit_infra::rsync::RsyncPhotoSync
+pub fn phonekit_infra::rsync::RsyncPhotoSync::from_config() -> Self
+pub fn phonekit_infra::rsync::RsyncPhotoSync::new(alloc::string::String, alloc::string::String, alloc::string::String) -> Self
+impl phonekit_domain::ports::PhotoSync for phonekit_infra::rsync::RsyncPhotoSync
+pub fn phonekit_infra::rsync::RsyncPhotoSync::sync(&self, &std::path::Path, &[std::path::PathBuf]) -> core::result::Result<(), phonekit_domain::PhonekitError>
+impl core::marker::Freeze for phonekit_infra::rsync::RsyncPhotoSync
+impl core::marker::Send for phonekit_infra::rsync::RsyncPhotoSync
+impl core::marker::Sync for phonekit_infra::rsync::RsyncPhotoSync
+impl core::marker::Unpin for phonekit_infra::rsync::RsyncPhotoSync
+impl core::marker::UnsafeUnpin for phonekit_infra::rsync::RsyncPhotoSync
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::rsync::RsyncPhotoSync
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::rsync::RsyncPhotoSync
+pub struct phonekit_infra::TermuxBatteryProbe
+impl phonekit_domain::ports::BatteryProbe for phonekit_infra::termux::TermuxBatteryProbe
+pub fn phonekit_infra::termux::TermuxBatteryProbe::read(&self) -> core::result::Result<phonekit_domain::battery::BatteryReading, phonekit_domain::PhonekitError>
+impl core::marker::Freeze for phonekit_infra::termux::TermuxBatteryProbe
+impl core::marker::Send for phonekit_infra::termux::TermuxBatteryProbe
+impl core::marker::Sync for phonekit_infra::termux::TermuxBatteryProbe
+impl core::marker::Unpin for phonekit_infra::termux::TermuxBatteryProbe
+impl core::marker::UnsafeUnpin for phonekit_infra::termux::TermuxBatteryProbe
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::termux::TermuxBatteryProbe
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::termux::TermuxBatteryProbe
+pub struct phonekit_infra::TermuxStatusSource
+impl phonekit_infra::status::TermuxStatusSource
+pub fn phonekit_infra::status::TermuxStatusSource::new(std::path::PathBuf) -> Self
+impl phonekit_domain::ports::StatusSource for phonekit_infra::status::TermuxStatusSource
+pub fn phonekit_infra::status::TermuxStatusSource::snapshot(&self) -> phonekit_domain::services::status::StatusSnapshot
+impl core::marker::Freeze for phonekit_infra::status::TermuxStatusSource
+impl core::marker::Send for phonekit_infra::status::TermuxStatusSource
+impl core::marker::Sync for phonekit_infra::status::TermuxStatusSource
+impl core::marker::Unpin for phonekit_infra::status::TermuxStatusSource
+impl core::marker::UnsafeUnpin for phonekit_infra::status::TermuxStatusSource
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_infra::status::TermuxStatusSource
+impl core::panic::unwind_safe::UnwindSafe for phonekit_infra::status::TermuxStatusSource
+pub fn phonekit_infra::append_line(&std::path::Path, &str) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::bootstrap(std::path::PathBuf, bool) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::bring_up() -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::bwtest() -> core::result::Result<alloc::string::String, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::clipboard_get() -> core::result::Result<alloc::string::String, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::clipboard_set(&str) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::dcim_dir() -> std::path::PathBuf
+pub fn phonekit_infra::default_dotfiles_root() -> std::path::PathBuf
+pub fn phonekit_infra::dir_total_bytes(&std::path::Path) -> u64
+pub fn phonekit_infra::dotfiles_export(std::path::PathBuf) -> core::result::Result<phonekit_infra::dotfiles::ExportReport, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::dotfiles_status(std::path::PathBuf, bool) -> core::result::Result<alloc::string::String, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::extract_exif(&std::path::Path) -> phonekit_domain::ports::ExifInfo
+pub fn phonekit_infra::gallery_entries() -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_infra::gather_status() -> phonekit_domain::services::status::StatusReport
+pub fn phonekit_infra::git_backup() -> core::result::Result<usize, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::hash_dupes(&[std::path::PathBuf]) -> std::collections::hash::map::HashMap<alloc::string::String, alloc::vec::Vec<alloc::string::String>>
+pub fn phonekit_infra::home() -> std::path::PathBuf
+pub fn phonekit_infra::latest_location() -> core::option::Option<phonekit_domain::location::LocationFix>
+pub fn phonekit_infra::make_qr_png(&str) -> core::result::Result<std::path::PathBuf, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::move_to_quarantine(&[alloc::string::String]) -> core::result::Result<usize, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::net_addrs() -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub fn phonekit_infra::notes_dir() -> std::path::PathBuf
+pub fn phonekit_infra::poll_termux_location(&str) -> core::result::Result<phonekit_domain::location::LocationFix, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::read_config() -> phonekit_domain::config::PhonekitConfig
+pub fn phonekit_infra::render_note_at(&std::path::Path, &str) -> core::option::Option<alloc::string::String>
+pub fn phonekit_infra::rotate_if_large(&std::path::Path, u64) -> core::result::Result<bool, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::rsync_to_mac(&std::path::Path, &[std::path::PathBuf], &str) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::scan(&std::path::Path) -> phonekit_domain::watch::Snapshot
+pub fn phonekit_infra::serve() -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::ship_logs() -> core::result::Result<usize, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::storage_rows() -> alloc::vec::Vec<(alloc::string::String, u64)>
+pub fn phonekit_infra::sync_all_now() -> core::result::Result<usize, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::timestamp() -> core::result::Result<alloc::string::String, phonekit_domain::PhonekitError>
+pub fn phonekit_infra::write_alert(&str, &str) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_infra::write_config(&phonekit_domain::config::PhonekitConfig) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub type phonekit_infra::PathsManifest = alloc::collections::btree::map::BTreeMap<alloc::string::String, phonekit_infra::dotfiles::PathRecord>

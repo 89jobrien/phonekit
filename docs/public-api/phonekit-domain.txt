@@ -1,0 +1,1536 @@
+pub mod phonekit_domain
+pub mod phonekit_domain::battery
+pub enum phonekit_domain::battery::BatteryHealth
+pub phonekit_domain::battery::BatteryHealth::Dead
+pub phonekit_domain::battery::BatteryHealth::Good
+pub phonekit_domain::battery::BatteryHealth::Overheat
+pub phonekit_domain::battery::BatteryHealth::Unknown
+impl core::clone::Clone for phonekit_domain::BatteryHealth
+pub fn phonekit_domain::BatteryHealth::clone(&self) -> phonekit_domain::BatteryHealth
+impl core::cmp::Eq for phonekit_domain::BatteryHealth
+impl core::cmp::PartialEq for phonekit_domain::BatteryHealth
+pub fn phonekit_domain::BatteryHealth::eq(&self, &phonekit_domain::BatteryHealth) -> bool
+impl core::fmt::Debug for phonekit_domain::BatteryHealth
+pub fn phonekit_domain::BatteryHealth::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::BatteryHealth
+impl core::marker::Freeze for phonekit_domain::BatteryHealth
+impl core::marker::Send for phonekit_domain::BatteryHealth
+impl core::marker::Sync for phonekit_domain::BatteryHealth
+impl core::marker::Unpin for phonekit_domain::BatteryHealth
+impl core::marker::UnsafeUnpin for phonekit_domain::BatteryHealth
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::BatteryHealth
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::BatteryHealth
+pub enum phonekit_domain::battery::ChargeStatus
+pub phonekit_domain::battery::ChargeStatus::Charging
+pub phonekit_domain::battery::ChargeStatus::Discharging
+pub phonekit_domain::battery::ChargeStatus::Full
+pub phonekit_domain::battery::ChargeStatus::Unknown
+impl core::clone::Clone for phonekit_domain::ChargeStatus
+pub fn phonekit_domain::ChargeStatus::clone(&self) -> phonekit_domain::ChargeStatus
+impl core::cmp::Eq for phonekit_domain::ChargeStatus
+impl core::cmp::PartialEq for phonekit_domain::ChargeStatus
+pub fn phonekit_domain::ChargeStatus::eq(&self, &phonekit_domain::ChargeStatus) -> bool
+impl core::fmt::Debug for phonekit_domain::ChargeStatus
+pub fn phonekit_domain::ChargeStatus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::ChargeStatus
+impl core::marker::Freeze for phonekit_domain::ChargeStatus
+impl core::marker::Send for phonekit_domain::ChargeStatus
+impl core::marker::Sync for phonekit_domain::ChargeStatus
+impl core::marker::Unpin for phonekit_domain::ChargeStatus
+impl core::marker::UnsafeUnpin for phonekit_domain::ChargeStatus
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::ChargeStatus
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::ChargeStatus
+pub struct phonekit_domain::battery::BatteryReading
+pub phonekit_domain::battery::BatteryReading::health: phonekit_domain::BatteryHealth
+pub phonekit_domain::battery::BatteryReading::percentage: u8
+pub phonekit_domain::battery::BatteryReading::status: phonekit_domain::ChargeStatus
+impl core::clone::Clone for phonekit_domain::BatteryReading
+pub fn phonekit_domain::BatteryReading::clone(&self) -> phonekit_domain::BatteryReading
+impl core::cmp::Eq for phonekit_domain::BatteryReading
+impl core::cmp::PartialEq for phonekit_domain::BatteryReading
+pub fn phonekit_domain::BatteryReading::eq(&self, &phonekit_domain::BatteryReading) -> bool
+impl core::fmt::Debug for phonekit_domain::BatteryReading
+pub fn phonekit_domain::BatteryReading::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::BatteryReading
+impl core::marker::Freeze for phonekit_domain::BatteryReading
+impl core::marker::Send for phonekit_domain::BatteryReading
+impl core::marker::Sync for phonekit_domain::BatteryReading
+impl core::marker::Unpin for phonekit_domain::BatteryReading
+impl core::marker::UnsafeUnpin for phonekit_domain::BatteryReading
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::BatteryReading
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::BatteryReading
+pub fn phonekit_domain::battery::battery_alert(&phonekit_domain::BatteryReading, &phonekit_domain::BatteryReading) -> core::option::Option<&'static str>
+pub fn phonekit_domain::battery::battery_line<P: phonekit_domain::BatteryProbe>(&P, &str) -> core::result::Result<alloc::string::String, phonekit_domain::PhonekitError>
+pub fn phonekit_domain::battery::duty_poll_secs(core::option::Option<&phonekit_domain::BatteryReading>) -> u64
+pub fn phonekit_domain::battery::duty_skip_logs(&phonekit_domain::BatteryReading) -> bool
+pub fn phonekit_domain::battery::format_battery_line(&phonekit_domain::BatteryReading, &str) -> alloc::string::String
+pub fn phonekit_domain::battery::parse_battery_levels(&str) -> alloc::vec::Vec<u8>
+pub mod phonekit_domain::config
+pub struct phonekit_domain::config::PhonekitConfig
+pub phonekit_domain::config::PhonekitConfig::device_name: core::option::Option<alloc::string::String>
+pub phonekit_domain::config::PhonekitConfig::geofence_lat: core::option::Option<f64>
+pub phonekit_domain::config::PhonekitConfig::geofence_lon: core::option::Option<f64>
+pub phonekit_domain::config::PhonekitConfig::geofence_radius_m: core::option::Option<u64>
+pub phonekit_domain::config::PhonekitConfig::mac_backup_dir: core::option::Option<alloc::string::String>
+pub phonekit_domain::config::PhonekitConfig::mac_host: core::option::Option<alloc::string::String>
+pub phonekit_domain::config::PhonekitConfig::mac_key: core::option::Option<alloc::string::String>
+pub phonekit_domain::config::PhonekitConfig::serve_addr: core::option::Option<alloc::string::String>
+pub phonekit_domain::config::PhonekitConfig::tile_fetch_enabled: bool
+pub phonekit_domain::config::PhonekitConfig::watch_quiet_secs: core::option::Option<u64>
+impl core::clone::Clone for phonekit_domain::PhonekitConfig
+pub fn phonekit_domain::PhonekitConfig::clone(&self) -> phonekit_domain::PhonekitConfig
+impl core::cmp::PartialEq for phonekit_domain::PhonekitConfig
+pub fn phonekit_domain::PhonekitConfig::eq(&self, &phonekit_domain::PhonekitConfig) -> bool
+impl core::default::Default for phonekit_domain::PhonekitConfig
+pub fn phonekit_domain::PhonekitConfig::default() -> Self
+impl core::fmt::Debug for phonekit_domain::PhonekitConfig
+pub fn phonekit_domain::PhonekitConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::PhonekitConfig
+impl core::marker::Freeze for phonekit_domain::PhonekitConfig
+impl core::marker::Send for phonekit_domain::PhonekitConfig
+impl core::marker::Sync for phonekit_domain::PhonekitConfig
+impl core::marker::Unpin for phonekit_domain::PhonekitConfig
+impl core::marker::UnsafeUnpin for phonekit_domain::PhonekitConfig
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::PhonekitConfig
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::PhonekitConfig
+pub fn phonekit_domain::config::parse_config(&str) -> phonekit_domain::PhonekitConfig
+pub fn phonekit_domain::config::valid_geofence(&phonekit_domain::PhonekitConfig) -> core::option::Option<(f64, f64, u64)>
+pub fn phonekit_domain::config::valid_quiet_secs(u64) -> u64
+pub mod phonekit_domain::dotfiles
+pub enum phonekit_domain::dotfiles::BootstrapStep
+pub phonekit_domain::dotfiles::BootstrapStep::BringUp
+pub phonekit_domain::dotfiles::BootstrapStep::CloneRepo(phonekit_domain::dotfiles::RepoSpec)
+pub phonekit_domain::dotfiles::BootstrapStep::CopyFile
+pub phonekit_domain::dotfiles::BootstrapStep::CopyFile::mode: u32
+pub phonekit_domain::dotfiles::BootstrapStep::CopyFile::source: std::path::PathBuf
+pub phonekit_domain::dotfiles::BootstrapStep::CopyFile::target: std::path::PathBuf
+pub phonekit_domain::dotfiles::BootstrapStep::InstallPackages(alloc::vec::Vec<alloc::string::String>)
+pub phonekit_domain::dotfiles::BootstrapStep::PrintChecklist(alloc::vec::Vec<alloc::string::String>)
+pub phonekit_domain::dotfiles::BootstrapStep::RemoveDownFile(alloc::string::String)
+pub phonekit_domain::dotfiles::BootstrapStep::RestoreSecrets
+pub phonekit_domain::dotfiles::BootstrapStep::SetupStorage
+impl core::clone::Clone for phonekit_domain::dotfiles::BootstrapStep
+pub fn phonekit_domain::dotfiles::BootstrapStep::clone(&self) -> phonekit_domain::dotfiles::BootstrapStep
+impl core::cmp::Eq for phonekit_domain::dotfiles::BootstrapStep
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::BootstrapStep
+pub fn phonekit_domain::dotfiles::BootstrapStep::eq(&self, &phonekit_domain::dotfiles::BootstrapStep) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::BootstrapStep
+pub fn phonekit_domain::dotfiles::BootstrapStep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Freeze for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Send for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Sync for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Unpin for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::BootstrapStep
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::BootstrapStep
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::BootstrapStep
+pub enum phonekit_domain::dotfiles::FileState
+pub phonekit_domain::dotfiles::FileState::Different
+pub phonekit_domain::dotfiles::FileState::Identical
+pub phonekit_domain::dotfiles::FileState::Missing
+pub phonekit_domain::dotfiles::FileState::WrongMode
+impl core::clone::Clone for phonekit_domain::dotfiles::FileState
+pub fn phonekit_domain::dotfiles::FileState::clone(&self) -> phonekit_domain::dotfiles::FileState
+impl core::cmp::Eq for phonekit_domain::dotfiles::FileState
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::FileState
+pub fn phonekit_domain::dotfiles::FileState::eq(&self, &phonekit_domain::dotfiles::FileState) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::FileState
+pub fn phonekit_domain::dotfiles::FileState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::FileState
+impl core::marker::Freeze for phonekit_domain::dotfiles::FileState
+impl core::marker::Send for phonekit_domain::dotfiles::FileState
+impl core::marker::Sync for phonekit_domain::dotfiles::FileState
+impl core::marker::Unpin for phonekit_domain::dotfiles::FileState
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::FileState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::FileState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::FileState
+pub struct phonekit_domain::dotfiles::BootstrapState
+pub phonekit_domain::dotfiles::BootstrapState::checklist: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::dotfiles::BootstrapState::down_files: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::dotfiles::BootstrapState::files: alloc::vec::Vec<phonekit_domain::dotfiles::FileEntry>
+pub phonekit_domain::dotfiles::BootstrapState::missing_packages: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::dotfiles::BootstrapState::missing_repos: alloc::vec::Vec<phonekit_domain::dotfiles::RepoSpec>
+pub phonekit_domain::dotfiles::BootstrapState::secrets_pending: bool
+pub phonekit_domain::dotfiles::BootstrapState::storage_linked: bool
+impl core::clone::Clone for phonekit_domain::dotfiles::BootstrapState
+pub fn phonekit_domain::dotfiles::BootstrapState::clone(&self) -> phonekit_domain::dotfiles::BootstrapState
+impl core::cmp::Eq for phonekit_domain::dotfiles::BootstrapState
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::BootstrapState
+pub fn phonekit_domain::dotfiles::BootstrapState::eq(&self, &phonekit_domain::dotfiles::BootstrapState) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::BootstrapState
+pub fn phonekit_domain::dotfiles::BootstrapState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Freeze for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Send for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Sync for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Unpin for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::BootstrapState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::BootstrapState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::BootstrapState
+pub struct phonekit_domain::dotfiles::FileEntry
+pub phonekit_domain::dotfiles::FileEntry::mode: u32
+pub phonekit_domain::dotfiles::FileEntry::source: std::path::PathBuf
+pub phonekit_domain::dotfiles::FileEntry::state: phonekit_domain::dotfiles::FileState
+pub phonekit_domain::dotfiles::FileEntry::target: std::path::PathBuf
+impl core::clone::Clone for phonekit_domain::dotfiles::FileEntry
+pub fn phonekit_domain::dotfiles::FileEntry::clone(&self) -> phonekit_domain::dotfiles::FileEntry
+impl core::cmp::Eq for phonekit_domain::dotfiles::FileEntry
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::FileEntry
+pub fn phonekit_domain::dotfiles::FileEntry::eq(&self, &phonekit_domain::dotfiles::FileEntry) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::FileEntry
+pub fn phonekit_domain::dotfiles::FileEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Freeze for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Send for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Sync for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Unpin for phonekit_domain::dotfiles::FileEntry
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::FileEntry
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::FileEntry
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::FileEntry
+pub struct phonekit_domain::dotfiles::RepoSpec
+pub phonekit_domain::dotfiles::RepoSpec::branch: alloc::string::String
+pub phonekit_domain::dotfiles::RepoSpec::name: alloc::string::String
+pub phonekit_domain::dotfiles::RepoSpec::path: std::path::PathBuf
+pub phonekit_domain::dotfiles::RepoSpec::url: alloc::string::String
+impl core::clone::Clone for phonekit_domain::dotfiles::RepoSpec
+pub fn phonekit_domain::dotfiles::RepoSpec::clone(&self) -> phonekit_domain::dotfiles::RepoSpec
+impl core::cmp::Eq for phonekit_domain::dotfiles::RepoSpec
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::RepoSpec
+pub fn phonekit_domain::dotfiles::RepoSpec::eq(&self, &phonekit_domain::dotfiles::RepoSpec) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::RepoSpec
+pub fn phonekit_domain::dotfiles::RepoSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Freeze for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Send for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Sync for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Unpin for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::RepoSpec
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::RepoSpec
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::RepoSpec
+pub fn phonekit_domain::dotfiles::format_bootstrap_step(&phonekit_domain::dotfiles::BootstrapStep) -> alloc::string::String
+pub fn phonekit_domain::dotfiles::plan_bootstrap(&phonekit_domain::dotfiles::BootstrapState) -> alloc::vec::Vec<phonekit_domain::dotfiles::BootstrapStep>
+pub fn phonekit_domain::dotfiles::review_gate_lines(&alloc::collections::btree::map::BTreeMap<alloc::string::String, u64>, &alloc::collections::btree::map::BTreeMap<alloc::string::String, u64>) -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_domain::dotfiles::summarize_drift(&phonekit_domain::dotfiles::BootstrapState) -> alloc::vec::Vec<alloc::string::String>
+pub mod phonekit_domain::location
+pub struct phonekit_domain::location::LocationFix
+pub phonekit_domain::location::LocationFix::course_deg: core::option::Option<f64>
+pub phonekit_domain::location::LocationFix::lat: f64
+pub phonekit_domain::location::LocationFix::lon: f64
+pub phonekit_domain::location::LocationFix::speed_mps: core::option::Option<f64>
+pub phonekit_domain::location::LocationFix::time: alloc::string::String
+pub phonekit_domain::location::LocationFix::tst_epoch: core::option::Option<u64>
+impl core::clone::Clone for phonekit_domain::LocationFix
+pub fn phonekit_domain::LocationFix::clone(&self) -> phonekit_domain::LocationFix
+impl core::cmp::PartialEq for phonekit_domain::LocationFix
+pub fn phonekit_domain::LocationFix::eq(&self, &phonekit_domain::LocationFix) -> bool
+impl core::fmt::Debug for phonekit_domain::LocationFix
+pub fn phonekit_domain::LocationFix::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::LocationFix
+impl core::marker::Freeze for phonekit_domain::LocationFix
+impl core::marker::Send for phonekit_domain::LocationFix
+impl core::marker::Sync for phonekit_domain::LocationFix
+impl core::marker::Unpin for phonekit_domain::LocationFix
+impl core::marker::UnsafeUnpin for phonekit_domain::LocationFix
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::LocationFix
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::LocationFix
+pub fn phonekit_domain::location::checkin_filename(&str) -> alloc::string::String
+pub fn phonekit_domain::location::compass16(f64) -> &'static str
+pub fn phonekit_domain::location::driving_label(&phonekit_domain::LocationFix, core::option::Option<u64>) -> core::option::Option<alloc::string::String>
+pub fn phonekit_domain::location::geofence_transition(&phonekit_domain::LocationFix, &phonekit_domain::LocationFix, f64, f64, u64) -> core::option::Option<&'static str>
+pub fn phonekit_domain::location::haversine_mi(f64, f64, f64, f64) -> f64
+pub fn phonekit_domain::location::is_duplicate_fix(&phonekit_domain::LocationFix, &phonekit_domain::LocationFix) -> bool
+pub fn phonekit_domain::location::is_stale_fix(core::option::Option<u64>, core::option::Option<u64>) -> bool
+pub fn phonekit_domain::location::map_tile(f64, f64, u32) -> (u32, u32, f64, f64)
+pub fn phonekit_domain::location::newest_fix(core::option::Option<phonekit_domain::LocationFix>, core::option::Option<phonekit_domain::LocationFix>) -> core::option::Option<phonekit_domain::LocationFix>
+pub fn phonekit_domain::location::parse_iso8601_epoch(&str) -> core::option::Option<u64>
+pub fn phonekit_domain::location::parse_last_gpx_point(&str) -> core::option::Option<phonekit_domain::LocationFix>
+pub fn phonekit_domain::location::parse_termux_location(&str) -> core::option::Option<phonekit_domain::LocationFix>
+pub fn phonekit_domain::location::render_checkin_md(&str, &str, core::option::Option<&phonekit_domain::LocationFix>) -> alloc::string::String
+pub fn phonekit_domain::location::trip_miles(&[phonekit_domain::LocationFix], u64) -> (f64, f64)
+pub fn phonekit_domain::location::valid_tile(u32, u32, u32) -> bool
+pub mod phonekit_domain::location_record
+pub enum phonekit_domain::location_record::LocationSource
+pub phonekit_domain::location_record::LocationSource::CoreLocation
+pub phonekit_domain::location_record::LocationSource::Gpx
+pub phonekit_domain::location_record::LocationSource::IpGeo
+pub phonekit_domain::location_record::LocationSource::Manual
+pub phonekit_domain::location_record::LocationSource::OwnTracks
+pub phonekit_domain::location_record::LocationSource::Termux
+impl phonekit_domain::location_record::LocationSource
+pub fn phonekit_domain::location_record::LocationSource::as_str(self) -> &'static str
+pub fn phonekit_domain::location_record::LocationSource::parse_tag(&str) -> core::option::Option<Self>
+impl core::clone::Clone for phonekit_domain::location_record::LocationSource
+pub fn phonekit_domain::location_record::LocationSource::clone(&self) -> phonekit_domain::location_record::LocationSource
+impl core::cmp::Eq for phonekit_domain::location_record::LocationSource
+impl core::cmp::PartialEq for phonekit_domain::location_record::LocationSource
+pub fn phonekit_domain::location_record::LocationSource::eq(&self, &phonekit_domain::location_record::LocationSource) -> bool
+impl core::fmt::Debug for phonekit_domain::location_record::LocationSource
+pub fn phonekit_domain::location_record::LocationSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for phonekit_domain::location_record::LocationSource
+impl core::marker::StructuralPartialEq for phonekit_domain::location_record::LocationSource
+impl core::marker::Freeze for phonekit_domain::location_record::LocationSource
+impl core::marker::Send for phonekit_domain::location_record::LocationSource
+impl core::marker::Sync for phonekit_domain::location_record::LocationSource
+impl core::marker::Unpin for phonekit_domain::location_record::LocationSource
+impl core::marker::UnsafeUnpin for phonekit_domain::location_record::LocationSource
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::location_record::LocationSource
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::location_record::LocationSource
+pub struct phonekit_domain::location_record::LocationRecord
+pub phonekit_domain::location_record::LocationRecord::accuracy_m: core::option::Option<f64>
+pub phonekit_domain::location_record::LocationRecord::altitude_m: core::option::Option<f64>
+pub phonekit_domain::location_record::LocationRecord::course_deg: core::option::Option<f64>
+pub phonekit_domain::location_record::LocationRecord::device: alloc::string::String
+pub phonekit_domain::location_record::LocationRecord::id: alloc::string::String
+pub phonekit_domain::location_record::LocationRecord::lat: f64
+pub phonekit_domain::location_record::LocationRecord::lon: f64
+pub phonekit_domain::location_record::LocationRecord::raw_json: core::option::Option<alloc::string::String>
+pub phonekit_domain::location_record::LocationRecord::source: phonekit_domain::location_record::LocationSource
+pub phonekit_domain::location_record::LocationRecord::speed_mps: core::option::Option<f64>
+pub phonekit_domain::location_record::LocationRecord::ts_epoch: u64
+impl phonekit_domain::location_record::LocationRecord
+pub fn phonekit_domain::location_record::LocationRecord::from_fix(&phonekit_domain::LocationFix, phonekit_domain::location_record::LocationSource, &str) -> core::option::Option<Self>
+pub fn phonekit_domain::location_record::LocationRecord::id_for(phonekit_domain::location_record::LocationSource, u64, f64, f64) -> alloc::string::String
+pub fn phonekit_domain::location_record::LocationRecord::to_fix(&self) -> phonekit_domain::LocationFix
+impl core::clone::Clone for phonekit_domain::location_record::LocationRecord
+pub fn phonekit_domain::location_record::LocationRecord::clone(&self) -> phonekit_domain::location_record::LocationRecord
+impl core::cmp::PartialEq for phonekit_domain::location_record::LocationRecord
+pub fn phonekit_domain::location_record::LocationRecord::eq(&self, &phonekit_domain::location_record::LocationRecord) -> bool
+impl core::fmt::Debug for phonekit_domain::location_record::LocationRecord
+pub fn phonekit_domain::location_record::LocationRecord::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::location_record::LocationRecord
+impl core::marker::Freeze for phonekit_domain::location_record::LocationRecord
+impl core::marker::Send for phonekit_domain::location_record::LocationRecord
+impl core::marker::Sync for phonekit_domain::location_record::LocationRecord
+impl core::marker::Unpin for phonekit_domain::location_record::LocationRecord
+impl core::marker::UnsafeUnpin for phonekit_domain::location_record::LocationRecord
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::location_record::LocationRecord
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::location_record::LocationRecord
+pub const phonekit_domain::location_record::SCHEMA_SQL: &str
+pub fn phonekit_domain::location_record::dedupe_fixes(&[phonekit_domain::LocationFix]) -> alloc::vec::Vec<phonekit_domain::LocationFix>
+pub fn phonekit_domain::location_record::trip_miles_records(&[phonekit_domain::location_record::LocationRecord], u64) -> (f64, f64)
+pub mod phonekit_domain::ports
+pub struct phonekit_domain::ports::ExifInfo
+pub phonekit_domain::ports::ExifInfo::datetime_original: core::option::Option<alloc::string::String>
+pub phonekit_domain::ports::ExifInfo::height: core::option::Option<u32>
+pub phonekit_domain::ports::ExifInfo::width: core::option::Option<u32>
+impl phonekit_domain::ExifInfo
+pub fn phonekit_domain::ExifInfo::empty() -> Self
+impl core::clone::Clone for phonekit_domain::ExifInfo
+pub fn phonekit_domain::ExifInfo::clone(&self) -> phonekit_domain::ExifInfo
+impl core::cmp::PartialEq for phonekit_domain::ExifInfo
+pub fn phonekit_domain::ExifInfo::eq(&self, &phonekit_domain::ExifInfo) -> bool
+impl core::fmt::Debug for phonekit_domain::ExifInfo
+pub fn phonekit_domain::ExifInfo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::ExifInfo
+impl core::marker::Freeze for phonekit_domain::ExifInfo
+impl core::marker::Send for phonekit_domain::ExifInfo
+impl core::marker::Sync for phonekit_domain::ExifInfo
+impl core::marker::Unpin for phonekit_domain::ExifInfo
+impl core::marker::UnsafeUnpin for phonekit_domain::ExifInfo
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::ExifInfo
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::ExifInfo
+pub trait phonekit_domain::ports::BatteryProbe
+pub fn phonekit_domain::ports::BatteryProbe::read(&self) -> core::result::Result<phonekit_domain::BatteryReading, phonekit_domain::PhonekitError>
+pub trait phonekit_domain::ports::ConfigStore
+pub fn phonekit_domain::ports::ConfigStore::load(&self) -> core::result::Result<phonekit_domain::PhonekitConfig, phonekit_domain::PhonekitError>
+pub fn phonekit_domain::ports::ConfigStore::save(&self, &phonekit_domain::PhonekitConfig) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub trait phonekit_domain::ports::DirectoryScanner
+pub fn phonekit_domain::ports::DirectoryScanner::scan(&self, &std::path::Path) -> phonekit_domain::Snapshot
+pub trait phonekit_domain::ports::ExifExtractor
+pub fn phonekit_domain::ports::ExifExtractor::extract(&self, &std::path::Path) -> phonekit_domain::ExifInfo
+pub trait phonekit_domain::ports::LocationHistory
+pub fn phonekit_domain::ports::LocationHistory::append(&self, &phonekit_domain::LocationFix) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_domain::ports::LocationHistory::history(&self) -> alloc::vec::Vec<phonekit_domain::LocationFix>
+pub fn phonekit_domain::ports::LocationHistory::latest(&self) -> core::option::Option<phonekit_domain::LocationFix>
+pub trait phonekit_domain::ports::PhotoSync
+pub fn phonekit_domain::ports::PhotoSync::sync(&self, &std::path::Path, &[std::path::PathBuf]) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub trait phonekit_domain::ports::StatusSource
+pub fn phonekit_domain::ports::StatusSource::snapshot(&self) -> phonekit_domain::status::StatusSnapshot
+pub mod phonekit_domain::render
+pub fn phonekit_domain::render::escape_html(&str) -> alloc::string::String
+pub fn phonekit_domain::render::format_age(u64) -> alloc::string::String
+pub fn phonekit_domain::render::format_bwtest_line(&str, u64, f64) -> alloc::string::String
+pub fn phonekit_domain::render::format_dedupe_report(&[(alloc::string::String, alloc::vec::Vec<alloc::string::String>)]) -> alloc::string::String
+pub fn phonekit_domain::render::format_index_line(&str, u64, &phonekit_domain::ExifInfo) -> alloc::string::String
+pub fn phonekit_domain::render::format_netinfo_line(&str, &[(alloc::string::String, alloc::string::String)]) -> alloc::string::String
+pub fn phonekit_domain::render::format_storage_report(&[(alloc::string::String, u64)]) -> alloc::string::String
+pub fn phonekit_domain::render::format_uptime(u64) -> alloc::string::String
+pub fn phonekit_domain::render::is_image_path(&std::path::Path) -> bool
+pub fn phonekit_domain::render::md_notes(&[alloc::string::String]) -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_domain::render::parse_form(&str) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub fn phonekit_domain::render::parse_uptime_output(&str) -> u64
+pub fn phonekit_domain::render::render_battery_json(&phonekit_domain::BatteryReading) -> alloc::string::String
+pub fn phonekit_domain::render::render_battery_sparkline(&[u8], u32, u32) -> alloc::string::String
+pub fn phonekit_domain::render::render_gallery_html(&[alloc::string::String]) -> alloc::string::String
+pub fn phonekit_domain::render::render_interactive_map_html(core::option::Option<&phonekit_domain::LocationFix>) -> alloc::string::String
+pub fn phonekit_domain::render::render_location_json(&phonekit_domain::LocationFix) -> alloc::string::String
+pub fn phonekit_domain::render::render_map_html(&phonekit_domain::LocationFix) -> alloc::string::String
+pub fn phonekit_domain::render::render_settings_html(&phonekit_domain::PhonekitConfig, bool) -> alloc::string::String
+pub fn phonekit_domain::render::render_status_html(&phonekit_domain::status::StatusReport) -> alloc::string::String
+pub fn phonekit_domain::render::render_status_json(&phonekit_domain::status::StatusReport) -> alloc::string::String
+pub fn phonekit_domain::render::render_status_text(&phonekit_domain::status::StatusReport) -> alloc::string::String
+pub fn phonekit_domain::render::url_decode(&str) -> alloc::string::String
+pub mod phonekit_domain::services
+pub mod phonekit_domain::services::dotfiles
+pub enum phonekit_domain::services::dotfiles::BootstrapStep
+pub phonekit_domain::services::dotfiles::BootstrapStep::BringUp
+pub phonekit_domain::services::dotfiles::BootstrapStep::CloneRepo(phonekit_domain::dotfiles::RepoSpec)
+pub phonekit_domain::services::dotfiles::BootstrapStep::CopyFile
+pub phonekit_domain::services::dotfiles::BootstrapStep::CopyFile::mode: u32
+pub phonekit_domain::services::dotfiles::BootstrapStep::CopyFile::source: std::path::PathBuf
+pub phonekit_domain::services::dotfiles::BootstrapStep::CopyFile::target: std::path::PathBuf
+pub phonekit_domain::services::dotfiles::BootstrapStep::InstallPackages(alloc::vec::Vec<alloc::string::String>)
+pub phonekit_domain::services::dotfiles::BootstrapStep::PrintChecklist(alloc::vec::Vec<alloc::string::String>)
+pub phonekit_domain::services::dotfiles::BootstrapStep::RemoveDownFile(alloc::string::String)
+pub phonekit_domain::services::dotfiles::BootstrapStep::RestoreSecrets
+pub phonekit_domain::services::dotfiles::BootstrapStep::SetupStorage
+impl core::clone::Clone for phonekit_domain::dotfiles::BootstrapStep
+pub fn phonekit_domain::dotfiles::BootstrapStep::clone(&self) -> phonekit_domain::dotfiles::BootstrapStep
+impl core::cmp::Eq for phonekit_domain::dotfiles::BootstrapStep
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::BootstrapStep
+pub fn phonekit_domain::dotfiles::BootstrapStep::eq(&self, &phonekit_domain::dotfiles::BootstrapStep) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::BootstrapStep
+pub fn phonekit_domain::dotfiles::BootstrapStep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Freeze for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Send for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Sync for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Unpin for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::BootstrapStep
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::BootstrapStep
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::BootstrapStep
+pub enum phonekit_domain::services::dotfiles::FileState
+pub phonekit_domain::services::dotfiles::FileState::Different
+pub phonekit_domain::services::dotfiles::FileState::Identical
+pub phonekit_domain::services::dotfiles::FileState::Missing
+pub phonekit_domain::services::dotfiles::FileState::WrongMode
+impl core::clone::Clone for phonekit_domain::dotfiles::FileState
+pub fn phonekit_domain::dotfiles::FileState::clone(&self) -> phonekit_domain::dotfiles::FileState
+impl core::cmp::Eq for phonekit_domain::dotfiles::FileState
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::FileState
+pub fn phonekit_domain::dotfiles::FileState::eq(&self, &phonekit_domain::dotfiles::FileState) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::FileState
+pub fn phonekit_domain::dotfiles::FileState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::FileState
+impl core::marker::Freeze for phonekit_domain::dotfiles::FileState
+impl core::marker::Send for phonekit_domain::dotfiles::FileState
+impl core::marker::Sync for phonekit_domain::dotfiles::FileState
+impl core::marker::Unpin for phonekit_domain::dotfiles::FileState
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::FileState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::FileState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::FileState
+pub struct phonekit_domain::services::dotfiles::BootstrapState
+pub phonekit_domain::services::dotfiles::BootstrapState::checklist: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::dotfiles::BootstrapState::down_files: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::dotfiles::BootstrapState::files: alloc::vec::Vec<phonekit_domain::dotfiles::FileEntry>
+pub phonekit_domain::services::dotfiles::BootstrapState::missing_packages: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::dotfiles::BootstrapState::missing_repos: alloc::vec::Vec<phonekit_domain::dotfiles::RepoSpec>
+pub phonekit_domain::services::dotfiles::BootstrapState::secrets_pending: bool
+pub phonekit_domain::services::dotfiles::BootstrapState::storage_linked: bool
+impl core::clone::Clone for phonekit_domain::dotfiles::BootstrapState
+pub fn phonekit_domain::dotfiles::BootstrapState::clone(&self) -> phonekit_domain::dotfiles::BootstrapState
+impl core::cmp::Eq for phonekit_domain::dotfiles::BootstrapState
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::BootstrapState
+pub fn phonekit_domain::dotfiles::BootstrapState::eq(&self, &phonekit_domain::dotfiles::BootstrapState) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::BootstrapState
+pub fn phonekit_domain::dotfiles::BootstrapState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Freeze for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Send for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Sync for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Unpin for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::BootstrapState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::BootstrapState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::BootstrapState
+pub struct phonekit_domain::services::dotfiles::FileEntry
+pub phonekit_domain::services::dotfiles::FileEntry::mode: u32
+pub phonekit_domain::services::dotfiles::FileEntry::source: std::path::PathBuf
+pub phonekit_domain::services::dotfiles::FileEntry::state: phonekit_domain::dotfiles::FileState
+pub phonekit_domain::services::dotfiles::FileEntry::target: std::path::PathBuf
+impl core::clone::Clone for phonekit_domain::dotfiles::FileEntry
+pub fn phonekit_domain::dotfiles::FileEntry::clone(&self) -> phonekit_domain::dotfiles::FileEntry
+impl core::cmp::Eq for phonekit_domain::dotfiles::FileEntry
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::FileEntry
+pub fn phonekit_domain::dotfiles::FileEntry::eq(&self, &phonekit_domain::dotfiles::FileEntry) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::FileEntry
+pub fn phonekit_domain::dotfiles::FileEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Freeze for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Send for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Sync for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Unpin for phonekit_domain::dotfiles::FileEntry
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::FileEntry
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::FileEntry
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::FileEntry
+pub struct phonekit_domain::services::dotfiles::RepoSpec
+pub phonekit_domain::services::dotfiles::RepoSpec::branch: alloc::string::String
+pub phonekit_domain::services::dotfiles::RepoSpec::name: alloc::string::String
+pub phonekit_domain::services::dotfiles::RepoSpec::path: std::path::PathBuf
+pub phonekit_domain::services::dotfiles::RepoSpec::url: alloc::string::String
+impl core::clone::Clone for phonekit_domain::dotfiles::RepoSpec
+pub fn phonekit_domain::dotfiles::RepoSpec::clone(&self) -> phonekit_domain::dotfiles::RepoSpec
+impl core::cmp::Eq for phonekit_domain::dotfiles::RepoSpec
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::RepoSpec
+pub fn phonekit_domain::dotfiles::RepoSpec::eq(&self, &phonekit_domain::dotfiles::RepoSpec) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::RepoSpec
+pub fn phonekit_domain::dotfiles::RepoSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Freeze for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Send for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Sync for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Unpin for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::RepoSpec
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::RepoSpec
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::RepoSpec
+pub fn phonekit_domain::services::dotfiles::format_bootstrap_step(&phonekit_domain::dotfiles::BootstrapStep) -> alloc::string::String
+pub fn phonekit_domain::services::dotfiles::plan_bootstrap(&phonekit_domain::dotfiles::BootstrapState) -> alloc::vec::Vec<phonekit_domain::dotfiles::BootstrapStep>
+pub fn phonekit_domain::services::dotfiles::review_gate_lines(&alloc::collections::btree::map::BTreeMap<alloc::string::String, u64>, &alloc::collections::btree::map::BTreeMap<alloc::string::String, u64>) -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_domain::services::dotfiles::summarize_drift(&phonekit_domain::dotfiles::BootstrapState) -> alloc::vec::Vec<alloc::string::String>
+pub mod phonekit_domain::services::status
+pub struct phonekit_domain::services::status::ServiceState
+pub phonekit_domain::services::status::ServiceState::name: alloc::string::String
+pub phonekit_domain::services::status::ServiceState::running: bool
+impl core::clone::Clone for phonekit_domain::status::ServiceState
+pub fn phonekit_domain::status::ServiceState::clone(&self) -> phonekit_domain::status::ServiceState
+impl core::cmp::PartialEq for phonekit_domain::status::ServiceState
+pub fn phonekit_domain::status::ServiceState::eq(&self, &phonekit_domain::status::ServiceState) -> bool
+impl core::fmt::Debug for phonekit_domain::status::ServiceState
+pub fn phonekit_domain::status::ServiceState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::ServiceState
+impl core::marker::Freeze for phonekit_domain::status::ServiceState
+impl core::marker::Send for phonekit_domain::status::ServiceState
+impl core::marker::Sync for phonekit_domain::status::ServiceState
+impl core::marker::Unpin for phonekit_domain::status::ServiceState
+impl core::marker::UnsafeUnpin for phonekit_domain::status::ServiceState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::ServiceState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::ServiceState
+pub struct phonekit_domain::services::status::StatusReport
+pub phonekit_domain::services::status::StatusReport::audit_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::status::StatusReport::battery: core::option::Option<phonekit_domain::BatteryReading>
+pub phonekit_domain::services::status::StatusReport::battery_levels: alloc::vec::Vec<u8>
+pub phonekit_domain::services::status::StatusReport::battery_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::status::StatusReport::device_name: alloc::string::String
+pub phonekit_domain::services::status::StatusReport::disk_use_pct: core::option::Option<u8>
+pub phonekit_domain::services::status::StatusReport::driving_label: core::option::Option<alloc::string::String>
+pub phonekit_domain::services::status::StatusReport::generated_at: alloc::string::String
+pub phonekit_domain::services::status::StatusReport::location: core::option::Option<phonekit_domain::LocationFix>
+pub phonekit_domain::services::status::StatusReport::location_age_secs: core::option::Option<u64>
+pub phonekit_domain::services::status::StatusReport::notes: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::status::StatusReport::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
+pub phonekit_domain::services::status::StatusReport::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
+pub phonekit_domain::services::status::StatusReport::thumb_cache_files: usize
+pub phonekit_domain::services::status::StatusReport::tile_packs: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::status::StatusReport::today_miles: f64
+pub phonekit_domain::services::status::StatusReport::total_miles: f64
+pub phonekit_domain::services::status::StatusReport::uptime_secs: u64
+impl core::clone::Clone for phonekit_domain::status::StatusReport
+pub fn phonekit_domain::status::StatusReport::clone(&self) -> phonekit_domain::status::StatusReport
+impl core::cmp::PartialEq for phonekit_domain::status::StatusReport
+pub fn phonekit_domain::status::StatusReport::eq(&self, &phonekit_domain::status::StatusReport) -> bool
+impl core::fmt::Debug for phonekit_domain::status::StatusReport
+pub fn phonekit_domain::status::StatusReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::StatusReport
+impl core::marker::Freeze for phonekit_domain::status::StatusReport
+impl core::marker::Send for phonekit_domain::status::StatusReport
+impl core::marker::Sync for phonekit_domain::status::StatusReport
+impl core::marker::Unpin for phonekit_domain::status::StatusReport
+impl core::marker::UnsafeUnpin for phonekit_domain::status::StatusReport
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::StatusReport
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::StatusReport
+pub struct phonekit_domain::services::status::StatusSnapshot
+pub phonekit_domain::services::status::StatusSnapshot::audit_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::status::StatusSnapshot::battery: core::option::Option<phonekit_domain::BatteryReading>
+pub phonekit_domain::services::status::StatusSnapshot::battery_levels: alloc::vec::Vec<u8>
+pub phonekit_domain::services::status::StatusSnapshot::battery_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::status::StatusSnapshot::device_name: alloc::string::String
+pub phonekit_domain::services::status::StatusSnapshot::disk_use_pct: core::option::Option<u8>
+pub phonekit_domain::services::status::StatusSnapshot::generated_at: alloc::string::String
+pub phonekit_domain::services::status::StatusSnapshot::history: alloc::vec::Vec<phonekit_domain::LocationFix>
+pub phonekit_domain::services::status::StatusSnapshot::location: core::option::Option<phonekit_domain::LocationFix>
+pub phonekit_domain::services::status::StatusSnapshot::notes: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::status::StatusSnapshot::now_epoch: u64
+pub phonekit_domain::services::status::StatusSnapshot::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
+pub phonekit_domain::services::status::StatusSnapshot::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
+pub phonekit_domain::services::status::StatusSnapshot::thumb_cache_files: usize
+pub phonekit_domain::services::status::StatusSnapshot::tile_packs: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::status::StatusSnapshot::uptime_secs: u64
+impl core::clone::Clone for phonekit_domain::status::StatusSnapshot
+pub fn phonekit_domain::status::StatusSnapshot::clone(&self) -> phonekit_domain::status::StatusSnapshot
+impl core::cmp::PartialEq for phonekit_domain::status::StatusSnapshot
+pub fn phonekit_domain::status::StatusSnapshot::eq(&self, &phonekit_domain::status::StatusSnapshot) -> bool
+impl core::fmt::Debug for phonekit_domain::status::StatusSnapshot
+pub fn phonekit_domain::status::StatusSnapshot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::StatusSnapshot
+impl core::marker::Freeze for phonekit_domain::status::StatusSnapshot
+impl core::marker::Send for phonekit_domain::status::StatusSnapshot
+impl core::marker::Sync for phonekit_domain::status::StatusSnapshot
+impl core::marker::Unpin for phonekit_domain::status::StatusSnapshot
+impl core::marker::UnsafeUnpin for phonekit_domain::status::StatusSnapshot
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::StatusSnapshot
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::StatusSnapshot
+pub struct phonekit_domain::services::status::SyncthingState
+pub phonekit_domain::services::status::SyncthingState::global_files: u64
+pub phonekit_domain::services::status::SyncthingState::local_files: u64
+pub phonekit_domain::services::status::SyncthingState::need_files: u64
+impl core::clone::Clone for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::status::SyncthingState::clone(&self) -> phonekit_domain::status::SyncthingState
+impl core::cmp::PartialEq for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::status::SyncthingState::eq(&self, &phonekit_domain::status::SyncthingState) -> bool
+impl core::fmt::Debug for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::status::SyncthingState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::SyncthingState
+impl core::marker::Freeze for phonekit_domain::status::SyncthingState
+impl core::marker::Send for phonekit_domain::status::SyncthingState
+impl core::marker::Sync for phonekit_domain::status::SyncthingState
+impl core::marker::Unpin for phonekit_domain::status::SyncthingState
+impl core::marker::UnsafeUnpin for phonekit_domain::status::SyncthingState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::SyncthingState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::services::status::assemble_status(phonekit_domain::status::StatusSnapshot) -> phonekit_domain::status::StatusReport
+pub enum phonekit_domain::services::BootstrapStep
+pub phonekit_domain::services::BootstrapStep::BringUp
+pub phonekit_domain::services::BootstrapStep::CloneRepo(phonekit_domain::dotfiles::RepoSpec)
+pub phonekit_domain::services::BootstrapStep::CopyFile
+pub phonekit_domain::services::BootstrapStep::CopyFile::mode: u32
+pub phonekit_domain::services::BootstrapStep::CopyFile::source: std::path::PathBuf
+pub phonekit_domain::services::BootstrapStep::CopyFile::target: std::path::PathBuf
+pub phonekit_domain::services::BootstrapStep::InstallPackages(alloc::vec::Vec<alloc::string::String>)
+pub phonekit_domain::services::BootstrapStep::PrintChecklist(alloc::vec::Vec<alloc::string::String>)
+pub phonekit_domain::services::BootstrapStep::RemoveDownFile(alloc::string::String)
+pub phonekit_domain::services::BootstrapStep::RestoreSecrets
+pub phonekit_domain::services::BootstrapStep::SetupStorage
+impl core::clone::Clone for phonekit_domain::dotfiles::BootstrapStep
+pub fn phonekit_domain::dotfiles::BootstrapStep::clone(&self) -> phonekit_domain::dotfiles::BootstrapStep
+impl core::cmp::Eq for phonekit_domain::dotfiles::BootstrapStep
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::BootstrapStep
+pub fn phonekit_domain::dotfiles::BootstrapStep::eq(&self, &phonekit_domain::dotfiles::BootstrapStep) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::BootstrapStep
+pub fn phonekit_domain::dotfiles::BootstrapStep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Freeze for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Send for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Sync for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Unpin for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::BootstrapStep
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::BootstrapStep
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::BootstrapStep
+pub enum phonekit_domain::services::FileState
+pub phonekit_domain::services::FileState::Different
+pub phonekit_domain::services::FileState::Identical
+pub phonekit_domain::services::FileState::Missing
+pub phonekit_domain::services::FileState::WrongMode
+impl core::clone::Clone for phonekit_domain::dotfiles::FileState
+pub fn phonekit_domain::dotfiles::FileState::clone(&self) -> phonekit_domain::dotfiles::FileState
+impl core::cmp::Eq for phonekit_domain::dotfiles::FileState
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::FileState
+pub fn phonekit_domain::dotfiles::FileState::eq(&self, &phonekit_domain::dotfiles::FileState) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::FileState
+pub fn phonekit_domain::dotfiles::FileState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::FileState
+impl core::marker::Freeze for phonekit_domain::dotfiles::FileState
+impl core::marker::Send for phonekit_domain::dotfiles::FileState
+impl core::marker::Sync for phonekit_domain::dotfiles::FileState
+impl core::marker::Unpin for phonekit_domain::dotfiles::FileState
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::FileState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::FileState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::FileState
+pub struct phonekit_domain::services::AlertEvent
+pub phonekit_domain::services::AlertEvent::detail: alloc::string::String
+pub phonekit_domain::services::AlertEvent::kind: &'static str
+impl core::clone::Clone for phonekit_domain::AlertEvent
+pub fn phonekit_domain::AlertEvent::clone(&self) -> phonekit_domain::AlertEvent
+impl core::cmp::PartialEq for phonekit_domain::AlertEvent
+pub fn phonekit_domain::AlertEvent::eq(&self, &phonekit_domain::AlertEvent) -> bool
+impl core::fmt::Debug for phonekit_domain::AlertEvent
+pub fn phonekit_domain::AlertEvent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::AlertEvent
+impl core::marker::Freeze for phonekit_domain::AlertEvent
+impl core::marker::Send for phonekit_domain::AlertEvent
+impl core::marker::Sync for phonekit_domain::AlertEvent
+impl core::marker::Unpin for phonekit_domain::AlertEvent
+impl core::marker::UnsafeUnpin for phonekit_domain::AlertEvent
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::AlertEvent
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::AlertEvent
+pub struct phonekit_domain::services::BatteryPoll
+pub phonekit_domain::services::BatteryPoll::alert: core::option::Option<&'static str>
+pub phonekit_domain::services::BatteryPoll::reading: phonekit_domain::BatteryReading
+pub phonekit_domain::services::BatteryPoll::skip_logs: bool
+impl core::clone::Clone for phonekit_domain::BatteryPoll
+pub fn phonekit_domain::BatteryPoll::clone(&self) -> phonekit_domain::BatteryPoll
+impl core::cmp::PartialEq for phonekit_domain::BatteryPoll
+pub fn phonekit_domain::BatteryPoll::eq(&self, &phonekit_domain::BatteryPoll) -> bool
+impl core::fmt::Debug for phonekit_domain::BatteryPoll
+pub fn phonekit_domain::BatteryPoll::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::BatteryPoll
+impl core::marker::Freeze for phonekit_domain::BatteryPoll
+impl core::marker::Send for phonekit_domain::BatteryPoll
+impl core::marker::Sync for phonekit_domain::BatteryPoll
+impl core::marker::Unpin for phonekit_domain::BatteryPoll
+impl core::marker::UnsafeUnpin for phonekit_domain::BatteryPoll
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::BatteryPoll
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::BatteryPoll
+pub struct phonekit_domain::services::BootstrapState
+pub phonekit_domain::services::BootstrapState::checklist: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::BootstrapState::down_files: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::BootstrapState::files: alloc::vec::Vec<phonekit_domain::dotfiles::FileEntry>
+pub phonekit_domain::services::BootstrapState::missing_packages: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::BootstrapState::missing_repos: alloc::vec::Vec<phonekit_domain::dotfiles::RepoSpec>
+pub phonekit_domain::services::BootstrapState::secrets_pending: bool
+pub phonekit_domain::services::BootstrapState::storage_linked: bool
+impl core::clone::Clone for phonekit_domain::dotfiles::BootstrapState
+pub fn phonekit_domain::dotfiles::BootstrapState::clone(&self) -> phonekit_domain::dotfiles::BootstrapState
+impl core::cmp::Eq for phonekit_domain::dotfiles::BootstrapState
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::BootstrapState
+pub fn phonekit_domain::dotfiles::BootstrapState::eq(&self, &phonekit_domain::dotfiles::BootstrapState) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::BootstrapState
+pub fn phonekit_domain::dotfiles::BootstrapState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Freeze for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Send for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Sync for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Unpin for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::BootstrapState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::BootstrapState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::BootstrapState
+pub struct phonekit_domain::services::FileEntry
+pub phonekit_domain::services::FileEntry::mode: u32
+pub phonekit_domain::services::FileEntry::source: std::path::PathBuf
+pub phonekit_domain::services::FileEntry::state: phonekit_domain::dotfiles::FileState
+pub phonekit_domain::services::FileEntry::target: std::path::PathBuf
+impl core::clone::Clone for phonekit_domain::dotfiles::FileEntry
+pub fn phonekit_domain::dotfiles::FileEntry::clone(&self) -> phonekit_domain::dotfiles::FileEntry
+impl core::cmp::Eq for phonekit_domain::dotfiles::FileEntry
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::FileEntry
+pub fn phonekit_domain::dotfiles::FileEntry::eq(&self, &phonekit_domain::dotfiles::FileEntry) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::FileEntry
+pub fn phonekit_domain::dotfiles::FileEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Freeze for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Send for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Sync for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Unpin for phonekit_domain::dotfiles::FileEntry
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::FileEntry
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::FileEntry
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::FileEntry
+pub struct phonekit_domain::services::IngestOutcome
+pub phonekit_domain::services::IngestOutcome::alerts: alloc::vec::Vec<phonekit_domain::AlertEvent>
+pub phonekit_domain::services::IngestOutcome::recorded: bool
+impl core::clone::Clone for phonekit_domain::IngestOutcome
+pub fn phonekit_domain::IngestOutcome::clone(&self) -> phonekit_domain::IngestOutcome
+impl core::cmp::PartialEq for phonekit_domain::IngestOutcome
+pub fn phonekit_domain::IngestOutcome::eq(&self, &phonekit_domain::IngestOutcome) -> bool
+impl core::fmt::Debug for phonekit_domain::IngestOutcome
+pub fn phonekit_domain::IngestOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::IngestOutcome
+impl core::marker::Freeze for phonekit_domain::IngestOutcome
+impl core::marker::Send for phonekit_domain::IngestOutcome
+impl core::marker::Sync for phonekit_domain::IngestOutcome
+impl core::marker::Unpin for phonekit_domain::IngestOutcome
+impl core::marker::UnsafeUnpin for phonekit_domain::IngestOutcome
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::IngestOutcome
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::IngestOutcome
+pub struct phonekit_domain::services::OwnTracksIngest<H: phonekit_domain::LocationHistory>
+impl<H: phonekit_domain::LocationHistory> phonekit_domain::OwnTracksIngest<H>
+pub fn phonekit_domain::OwnTracksIngest<H>::ingest(&self, &phonekit_domain::LocationFix, &phonekit_domain::PhonekitConfig) -> core::result::Result<phonekit_domain::IngestOutcome, phonekit_domain::PhonekitError>
+pub fn phonekit_domain::OwnTracksIngest<H>::new(H) -> Self
+impl<H> core::marker::Freeze for phonekit_domain::OwnTracksIngest<H> where H: core::marker::Freeze
+impl<H> core::marker::Send for phonekit_domain::OwnTracksIngest<H> where H: core::marker::Send
+impl<H> core::marker::Sync for phonekit_domain::OwnTracksIngest<H> where H: core::marker::Sync
+impl<H> core::marker::Unpin for phonekit_domain::OwnTracksIngest<H> where H: core::marker::Unpin
+impl<H> core::marker::UnsafeUnpin for phonekit_domain::OwnTracksIngest<H> where H: core::marker::UnsafeUnpin
+impl<H> core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::OwnTracksIngest<H> where H: core::panic::unwind_safe::RefUnwindSafe
+impl<H> core::panic::unwind_safe::UnwindSafe for phonekit_domain::OwnTracksIngest<H> where H: core::panic::unwind_safe::UnwindSafe
+pub struct phonekit_domain::services::RenamePlan
+pub phonekit_domain::services::RenamePlan::renames: alloc::vec::Vec<(std::path::PathBuf, std::path::PathBuf)>
+pub phonekit_domain::services::RenamePlan::skipped_no_exif: usize
+impl core::clone::Clone for phonekit_domain::RenamePlan
+pub fn phonekit_domain::RenamePlan::clone(&self) -> phonekit_domain::RenamePlan
+impl core::cmp::PartialEq for phonekit_domain::RenamePlan
+pub fn phonekit_domain::RenamePlan::eq(&self, &phonekit_domain::RenamePlan) -> bool
+impl core::fmt::Debug for phonekit_domain::RenamePlan
+pub fn phonekit_domain::RenamePlan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::RenamePlan
+impl core::marker::Freeze for phonekit_domain::RenamePlan
+impl core::marker::Send for phonekit_domain::RenamePlan
+impl core::marker::Sync for phonekit_domain::RenamePlan
+impl core::marker::Unpin for phonekit_domain::RenamePlan
+impl core::marker::UnsafeUnpin for phonekit_domain::RenamePlan
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::RenamePlan
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::RenamePlan
+pub struct phonekit_domain::services::RepoSpec
+pub phonekit_domain::services::RepoSpec::branch: alloc::string::String
+pub phonekit_domain::services::RepoSpec::name: alloc::string::String
+pub phonekit_domain::services::RepoSpec::path: std::path::PathBuf
+pub phonekit_domain::services::RepoSpec::url: alloc::string::String
+impl core::clone::Clone for phonekit_domain::dotfiles::RepoSpec
+pub fn phonekit_domain::dotfiles::RepoSpec::clone(&self) -> phonekit_domain::dotfiles::RepoSpec
+impl core::cmp::Eq for phonekit_domain::dotfiles::RepoSpec
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::RepoSpec
+pub fn phonekit_domain::dotfiles::RepoSpec::eq(&self, &phonekit_domain::dotfiles::RepoSpec) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::RepoSpec
+pub fn phonekit_domain::dotfiles::RepoSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Freeze for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Send for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Sync for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Unpin for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::RepoSpec
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::RepoSpec
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::RepoSpec
+pub struct phonekit_domain::services::ServiceState
+pub phonekit_domain::services::ServiceState::name: alloc::string::String
+pub phonekit_domain::services::ServiceState::running: bool
+impl core::clone::Clone for phonekit_domain::status::ServiceState
+pub fn phonekit_domain::status::ServiceState::clone(&self) -> phonekit_domain::status::ServiceState
+impl core::cmp::PartialEq for phonekit_domain::status::ServiceState
+pub fn phonekit_domain::status::ServiceState::eq(&self, &phonekit_domain::status::ServiceState) -> bool
+impl core::fmt::Debug for phonekit_domain::status::ServiceState
+pub fn phonekit_domain::status::ServiceState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::ServiceState
+impl core::marker::Freeze for phonekit_domain::status::ServiceState
+impl core::marker::Send for phonekit_domain::status::ServiceState
+impl core::marker::Sync for phonekit_domain::status::ServiceState
+impl core::marker::Unpin for phonekit_domain::status::ServiceState
+impl core::marker::UnsafeUnpin for phonekit_domain::status::ServiceState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::ServiceState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::ServiceState
+pub struct phonekit_domain::services::StatusReport
+pub phonekit_domain::services::StatusReport::audit_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::StatusReport::battery: core::option::Option<phonekit_domain::BatteryReading>
+pub phonekit_domain::services::StatusReport::battery_levels: alloc::vec::Vec<u8>
+pub phonekit_domain::services::StatusReport::battery_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::StatusReport::device_name: alloc::string::String
+pub phonekit_domain::services::StatusReport::disk_use_pct: core::option::Option<u8>
+pub phonekit_domain::services::StatusReport::driving_label: core::option::Option<alloc::string::String>
+pub phonekit_domain::services::StatusReport::generated_at: alloc::string::String
+pub phonekit_domain::services::StatusReport::location: core::option::Option<phonekit_domain::LocationFix>
+pub phonekit_domain::services::StatusReport::location_age_secs: core::option::Option<u64>
+pub phonekit_domain::services::StatusReport::notes: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::StatusReport::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
+pub phonekit_domain::services::StatusReport::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
+pub phonekit_domain::services::StatusReport::thumb_cache_files: usize
+pub phonekit_domain::services::StatusReport::tile_packs: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::StatusReport::today_miles: f64
+pub phonekit_domain::services::StatusReport::total_miles: f64
+pub phonekit_domain::services::StatusReport::uptime_secs: u64
+impl core::clone::Clone for phonekit_domain::status::StatusReport
+pub fn phonekit_domain::status::StatusReport::clone(&self) -> phonekit_domain::status::StatusReport
+impl core::cmp::PartialEq for phonekit_domain::status::StatusReport
+pub fn phonekit_domain::status::StatusReport::eq(&self, &phonekit_domain::status::StatusReport) -> bool
+impl core::fmt::Debug for phonekit_domain::status::StatusReport
+pub fn phonekit_domain::status::StatusReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::StatusReport
+impl core::marker::Freeze for phonekit_domain::status::StatusReport
+impl core::marker::Send for phonekit_domain::status::StatusReport
+impl core::marker::Sync for phonekit_domain::status::StatusReport
+impl core::marker::Unpin for phonekit_domain::status::StatusReport
+impl core::marker::UnsafeUnpin for phonekit_domain::status::StatusReport
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::StatusReport
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::StatusReport
+pub struct phonekit_domain::services::StatusSnapshot
+pub phonekit_domain::services::StatusSnapshot::audit_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::StatusSnapshot::battery: core::option::Option<phonekit_domain::BatteryReading>
+pub phonekit_domain::services::StatusSnapshot::battery_levels: alloc::vec::Vec<u8>
+pub phonekit_domain::services::StatusSnapshot::battery_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::StatusSnapshot::device_name: alloc::string::String
+pub phonekit_domain::services::StatusSnapshot::disk_use_pct: core::option::Option<u8>
+pub phonekit_domain::services::StatusSnapshot::generated_at: alloc::string::String
+pub phonekit_domain::services::StatusSnapshot::history: alloc::vec::Vec<phonekit_domain::LocationFix>
+pub phonekit_domain::services::StatusSnapshot::location: core::option::Option<phonekit_domain::LocationFix>
+pub phonekit_domain::services::StatusSnapshot::notes: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::StatusSnapshot::now_epoch: u64
+pub phonekit_domain::services::StatusSnapshot::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
+pub phonekit_domain::services::StatusSnapshot::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
+pub phonekit_domain::services::StatusSnapshot::thumb_cache_files: usize
+pub phonekit_domain::services::StatusSnapshot::tile_packs: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::services::StatusSnapshot::uptime_secs: u64
+impl core::clone::Clone for phonekit_domain::status::StatusSnapshot
+pub fn phonekit_domain::status::StatusSnapshot::clone(&self) -> phonekit_domain::status::StatusSnapshot
+impl core::cmp::PartialEq for phonekit_domain::status::StatusSnapshot
+pub fn phonekit_domain::status::StatusSnapshot::eq(&self, &phonekit_domain::status::StatusSnapshot) -> bool
+impl core::fmt::Debug for phonekit_domain::status::StatusSnapshot
+pub fn phonekit_domain::status::StatusSnapshot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::StatusSnapshot
+impl core::marker::Freeze for phonekit_domain::status::StatusSnapshot
+impl core::marker::Send for phonekit_domain::status::StatusSnapshot
+impl core::marker::Sync for phonekit_domain::status::StatusSnapshot
+impl core::marker::Unpin for phonekit_domain::status::StatusSnapshot
+impl core::marker::UnsafeUnpin for phonekit_domain::status::StatusSnapshot
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::StatusSnapshot
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::StatusSnapshot
+pub struct phonekit_domain::services::SyncthingState
+pub phonekit_domain::services::SyncthingState::global_files: u64
+pub phonekit_domain::services::SyncthingState::local_files: u64
+pub phonekit_domain::services::SyncthingState::need_files: u64
+impl core::clone::Clone for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::status::SyncthingState::clone(&self) -> phonekit_domain::status::SyncthingState
+impl core::cmp::PartialEq for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::status::SyncthingState::eq(&self, &phonekit_domain::status::SyncthingState) -> bool
+impl core::fmt::Debug for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::status::SyncthingState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::SyncthingState
+impl core::marker::Freeze for phonekit_domain::status::SyncthingState
+impl core::marker::Send for phonekit_domain::status::SyncthingState
+impl core::marker::Sync for phonekit_domain::status::SyncthingState
+impl core::marker::Unpin for phonekit_domain::status::SyncthingState
+impl core::marker::UnsafeUnpin for phonekit_domain::status::SyncthingState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::SyncthingState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::services::apply_settings_form(&phonekit_domain::PhonekitConfig, &[(alloc::string::String, alloc::string::String)]) -> phonekit_domain::PhonekitConfig
+pub fn phonekit_domain::services::assemble_status(phonekit_domain::status::StatusSnapshot) -> phonekit_domain::status::StatusReport
+pub fn phonekit_domain::services::battery_poll<P: phonekit_domain::BatteryProbe>(&P, core::option::Option<&phonekit_domain::BatteryReading>) -> core::result::Result<phonekit_domain::BatteryPoll, phonekit_domain::PhonekitError>
+pub fn phonekit_domain::services::dedupe_groups(&std::collections::hash::map::HashMap<alloc::string::String, alloc::vec::Vec<alloc::string::String>>) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<alloc::string::String>)>
+pub fn phonekit_domain::services::dedupe_quarantine_candidates(&[(alloc::string::String, alloc::vec::Vec<alloc::string::String>)], &str) -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_domain::services::format_bootstrap_step(&phonekit_domain::dotfiles::BootstrapStep) -> alloc::string::String
+pub fn phonekit_domain::services::format_index_entries<E: phonekit_domain::ExifExtractor>(&std::path::Path, &[(std::path::PathBuf, u64)], &E) -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_domain::services::plan_bootstrap(&phonekit_domain::dotfiles::BootstrapState) -> alloc::vec::Vec<phonekit_domain::dotfiles::BootstrapStep>
+pub fn phonekit_domain::services::plan_renames<E: phonekit_domain::ExifExtractor>(&phonekit_domain::Snapshot, &std::path::Path, &E) -> phonekit_domain::RenamePlan
+pub fn phonekit_domain::services::quarantine_candidates(&[(alloc::string::String, alloc::vec::Vec<alloc::string::String>)]) -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_domain::services::rename_target(&str, &str, &mut std::collections::hash::set::HashSet<alloc::string::String>) -> alloc::string::String
+pub fn phonekit_domain::services::review_gate_lines(&alloc::collections::btree::map::BTreeMap<alloc::string::String, u64>, &alloc::collections::btree::map::BTreeMap<alloc::string::String, u64>) -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_domain::services::summarize_drift(&phonekit_domain::dotfiles::BootstrapState) -> alloc::vec::Vec<alloc::string::String>
+pub mod phonekit_domain::status
+pub struct phonekit_domain::status::ServiceState
+pub phonekit_domain::status::ServiceState::name: alloc::string::String
+pub phonekit_domain::status::ServiceState::running: bool
+impl core::clone::Clone for phonekit_domain::status::ServiceState
+pub fn phonekit_domain::status::ServiceState::clone(&self) -> phonekit_domain::status::ServiceState
+impl core::cmp::PartialEq for phonekit_domain::status::ServiceState
+pub fn phonekit_domain::status::ServiceState::eq(&self, &phonekit_domain::status::ServiceState) -> bool
+impl core::fmt::Debug for phonekit_domain::status::ServiceState
+pub fn phonekit_domain::status::ServiceState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::ServiceState
+impl core::marker::Freeze for phonekit_domain::status::ServiceState
+impl core::marker::Send for phonekit_domain::status::ServiceState
+impl core::marker::Sync for phonekit_domain::status::ServiceState
+impl core::marker::Unpin for phonekit_domain::status::ServiceState
+impl core::marker::UnsafeUnpin for phonekit_domain::status::ServiceState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::ServiceState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::ServiceState
+pub struct phonekit_domain::status::StatusReport
+pub phonekit_domain::status::StatusReport::audit_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::status::StatusReport::battery: core::option::Option<phonekit_domain::BatteryReading>
+pub phonekit_domain::status::StatusReport::battery_levels: alloc::vec::Vec<u8>
+pub phonekit_domain::status::StatusReport::battery_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::status::StatusReport::device_name: alloc::string::String
+pub phonekit_domain::status::StatusReport::disk_use_pct: core::option::Option<u8>
+pub phonekit_domain::status::StatusReport::driving_label: core::option::Option<alloc::string::String>
+pub phonekit_domain::status::StatusReport::generated_at: alloc::string::String
+pub phonekit_domain::status::StatusReport::location: core::option::Option<phonekit_domain::LocationFix>
+pub phonekit_domain::status::StatusReport::location_age_secs: core::option::Option<u64>
+pub phonekit_domain::status::StatusReport::notes: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::status::StatusReport::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
+pub phonekit_domain::status::StatusReport::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
+pub phonekit_domain::status::StatusReport::thumb_cache_files: usize
+pub phonekit_domain::status::StatusReport::tile_packs: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::status::StatusReport::today_miles: f64
+pub phonekit_domain::status::StatusReport::total_miles: f64
+pub phonekit_domain::status::StatusReport::uptime_secs: u64
+impl core::clone::Clone for phonekit_domain::status::StatusReport
+pub fn phonekit_domain::status::StatusReport::clone(&self) -> phonekit_domain::status::StatusReport
+impl core::cmp::PartialEq for phonekit_domain::status::StatusReport
+pub fn phonekit_domain::status::StatusReport::eq(&self, &phonekit_domain::status::StatusReport) -> bool
+impl core::fmt::Debug for phonekit_domain::status::StatusReport
+pub fn phonekit_domain::status::StatusReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::StatusReport
+impl core::marker::Freeze for phonekit_domain::status::StatusReport
+impl core::marker::Send for phonekit_domain::status::StatusReport
+impl core::marker::Sync for phonekit_domain::status::StatusReport
+impl core::marker::Unpin for phonekit_domain::status::StatusReport
+impl core::marker::UnsafeUnpin for phonekit_domain::status::StatusReport
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::StatusReport
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::StatusReport
+pub struct phonekit_domain::status::StatusSnapshot
+pub phonekit_domain::status::StatusSnapshot::audit_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::status::StatusSnapshot::battery: core::option::Option<phonekit_domain::BatteryReading>
+pub phonekit_domain::status::StatusSnapshot::battery_levels: alloc::vec::Vec<u8>
+pub phonekit_domain::status::StatusSnapshot::battery_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::status::StatusSnapshot::device_name: alloc::string::String
+pub phonekit_domain::status::StatusSnapshot::disk_use_pct: core::option::Option<u8>
+pub phonekit_domain::status::StatusSnapshot::generated_at: alloc::string::String
+pub phonekit_domain::status::StatusSnapshot::history: alloc::vec::Vec<phonekit_domain::LocationFix>
+pub phonekit_domain::status::StatusSnapshot::location: core::option::Option<phonekit_domain::LocationFix>
+pub phonekit_domain::status::StatusSnapshot::notes: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::status::StatusSnapshot::now_epoch: u64
+pub phonekit_domain::status::StatusSnapshot::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
+pub phonekit_domain::status::StatusSnapshot::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
+pub phonekit_domain::status::StatusSnapshot::thumb_cache_files: usize
+pub phonekit_domain::status::StatusSnapshot::tile_packs: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::status::StatusSnapshot::uptime_secs: u64
+impl core::clone::Clone for phonekit_domain::status::StatusSnapshot
+pub fn phonekit_domain::status::StatusSnapshot::clone(&self) -> phonekit_domain::status::StatusSnapshot
+impl core::cmp::PartialEq for phonekit_domain::status::StatusSnapshot
+pub fn phonekit_domain::status::StatusSnapshot::eq(&self, &phonekit_domain::status::StatusSnapshot) -> bool
+impl core::fmt::Debug for phonekit_domain::status::StatusSnapshot
+pub fn phonekit_domain::status::StatusSnapshot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::StatusSnapshot
+impl core::marker::Freeze for phonekit_domain::status::StatusSnapshot
+impl core::marker::Send for phonekit_domain::status::StatusSnapshot
+impl core::marker::Sync for phonekit_domain::status::StatusSnapshot
+impl core::marker::Unpin for phonekit_domain::status::StatusSnapshot
+impl core::marker::UnsafeUnpin for phonekit_domain::status::StatusSnapshot
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::StatusSnapshot
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::StatusSnapshot
+pub struct phonekit_domain::status::SyncthingState
+pub phonekit_domain::status::SyncthingState::global_files: u64
+pub phonekit_domain::status::SyncthingState::local_files: u64
+pub phonekit_domain::status::SyncthingState::need_files: u64
+impl core::clone::Clone for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::status::SyncthingState::clone(&self) -> phonekit_domain::status::SyncthingState
+impl core::cmp::PartialEq for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::status::SyncthingState::eq(&self, &phonekit_domain::status::SyncthingState) -> bool
+impl core::fmt::Debug for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::status::SyncthingState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::SyncthingState
+impl core::marker::Freeze for phonekit_domain::status::SyncthingState
+impl core::marker::Send for phonekit_domain::status::SyncthingState
+impl core::marker::Sync for phonekit_domain::status::SyncthingState
+impl core::marker::Unpin for phonekit_domain::status::SyncthingState
+impl core::marker::UnsafeUnpin for phonekit_domain::status::SyncthingState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::SyncthingState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::status::assemble_status(phonekit_domain::status::StatusSnapshot) -> phonekit_domain::status::StatusReport
+pub mod phonekit_domain::watch
+pub struct phonekit_domain::watch::WatchState
+impl phonekit_domain::WatchState
+pub fn phonekit_domain::WatchState::new(core::time::Duration) -> Self
+pub fn phonekit_domain::WatchState::observe(&mut self, phonekit_domain::Snapshot, std::time::SystemTime) -> alloc::vec::Vec<std::path::PathBuf>
+pub fn phonekit_domain::WatchState::prime(&mut self, phonekit_domain::Snapshot)
+impl core::fmt::Debug for phonekit_domain::WatchState
+pub fn phonekit_domain::WatchState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for phonekit_domain::WatchState
+impl core::marker::Send for phonekit_domain::WatchState
+impl core::marker::Sync for phonekit_domain::WatchState
+impl core::marker::Unpin for phonekit_domain::WatchState
+impl core::marker::UnsafeUnpin for phonekit_domain::WatchState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::WatchState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::WatchState
+pub fn phonekit_domain::watch::newer_than(&phonekit_domain::Snapshot, std::time::SystemTime) -> alloc::vec::Vec<std::path::PathBuf>
+pub fn phonekit_domain::watch::run_once<S: phonekit_domain::PhotoSync>(&mut phonekit_domain::WatchState, &S, &std::path::Path, phonekit_domain::Snapshot, std::time::SystemTime) -> core::result::Result<alloc::vec::Vec<std::path::PathBuf>, phonekit_domain::PhonekitError>
+pub type phonekit_domain::watch::Snapshot = std::collections::hash::map::HashMap<std::path::PathBuf, (u64, std::time::SystemTime)>
+pub enum phonekit_domain::BatteryHealth
+pub phonekit_domain::BatteryHealth::Dead
+pub phonekit_domain::BatteryHealth::Good
+pub phonekit_domain::BatteryHealth::Overheat
+pub phonekit_domain::BatteryHealth::Unknown
+impl core::clone::Clone for phonekit_domain::BatteryHealth
+pub fn phonekit_domain::BatteryHealth::clone(&self) -> phonekit_domain::BatteryHealth
+impl core::cmp::Eq for phonekit_domain::BatteryHealth
+impl core::cmp::PartialEq for phonekit_domain::BatteryHealth
+pub fn phonekit_domain::BatteryHealth::eq(&self, &phonekit_domain::BatteryHealth) -> bool
+impl core::fmt::Debug for phonekit_domain::BatteryHealth
+pub fn phonekit_domain::BatteryHealth::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::BatteryHealth
+impl core::marker::Freeze for phonekit_domain::BatteryHealth
+impl core::marker::Send for phonekit_domain::BatteryHealth
+impl core::marker::Sync for phonekit_domain::BatteryHealth
+impl core::marker::Unpin for phonekit_domain::BatteryHealth
+impl core::marker::UnsafeUnpin for phonekit_domain::BatteryHealth
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::BatteryHealth
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::BatteryHealth
+pub enum phonekit_domain::BootstrapStep
+pub phonekit_domain::BootstrapStep::BringUp
+pub phonekit_domain::BootstrapStep::CloneRepo(phonekit_domain::dotfiles::RepoSpec)
+pub phonekit_domain::BootstrapStep::CopyFile
+pub phonekit_domain::BootstrapStep::CopyFile::mode: u32
+pub phonekit_domain::BootstrapStep::CopyFile::source: std::path::PathBuf
+pub phonekit_domain::BootstrapStep::CopyFile::target: std::path::PathBuf
+pub phonekit_domain::BootstrapStep::InstallPackages(alloc::vec::Vec<alloc::string::String>)
+pub phonekit_domain::BootstrapStep::PrintChecklist(alloc::vec::Vec<alloc::string::String>)
+pub phonekit_domain::BootstrapStep::RemoveDownFile(alloc::string::String)
+pub phonekit_domain::BootstrapStep::RestoreSecrets
+pub phonekit_domain::BootstrapStep::SetupStorage
+impl core::clone::Clone for phonekit_domain::dotfiles::BootstrapStep
+pub fn phonekit_domain::dotfiles::BootstrapStep::clone(&self) -> phonekit_domain::dotfiles::BootstrapStep
+impl core::cmp::Eq for phonekit_domain::dotfiles::BootstrapStep
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::BootstrapStep
+pub fn phonekit_domain::dotfiles::BootstrapStep::eq(&self, &phonekit_domain::dotfiles::BootstrapStep) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::BootstrapStep
+pub fn phonekit_domain::dotfiles::BootstrapStep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Freeze for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Send for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Sync for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::Unpin for phonekit_domain::dotfiles::BootstrapStep
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::BootstrapStep
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::BootstrapStep
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::BootstrapStep
+pub enum phonekit_domain::ChargeStatus
+pub phonekit_domain::ChargeStatus::Charging
+pub phonekit_domain::ChargeStatus::Discharging
+pub phonekit_domain::ChargeStatus::Full
+pub phonekit_domain::ChargeStatus::Unknown
+impl core::clone::Clone for phonekit_domain::ChargeStatus
+pub fn phonekit_domain::ChargeStatus::clone(&self) -> phonekit_domain::ChargeStatus
+impl core::cmp::Eq for phonekit_domain::ChargeStatus
+impl core::cmp::PartialEq for phonekit_domain::ChargeStatus
+pub fn phonekit_domain::ChargeStatus::eq(&self, &phonekit_domain::ChargeStatus) -> bool
+impl core::fmt::Debug for phonekit_domain::ChargeStatus
+pub fn phonekit_domain::ChargeStatus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::ChargeStatus
+impl core::marker::Freeze for phonekit_domain::ChargeStatus
+impl core::marker::Send for phonekit_domain::ChargeStatus
+impl core::marker::Sync for phonekit_domain::ChargeStatus
+impl core::marker::Unpin for phonekit_domain::ChargeStatus
+impl core::marker::UnsafeUnpin for phonekit_domain::ChargeStatus
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::ChargeStatus
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::ChargeStatus
+pub enum phonekit_domain::FileState
+pub phonekit_domain::FileState::Different
+pub phonekit_domain::FileState::Identical
+pub phonekit_domain::FileState::Missing
+pub phonekit_domain::FileState::WrongMode
+impl core::clone::Clone for phonekit_domain::dotfiles::FileState
+pub fn phonekit_domain::dotfiles::FileState::clone(&self) -> phonekit_domain::dotfiles::FileState
+impl core::cmp::Eq for phonekit_domain::dotfiles::FileState
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::FileState
+pub fn phonekit_domain::dotfiles::FileState::eq(&self, &phonekit_domain::dotfiles::FileState) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::FileState
+pub fn phonekit_domain::dotfiles::FileState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::FileState
+impl core::marker::Freeze for phonekit_domain::dotfiles::FileState
+impl core::marker::Send for phonekit_domain::dotfiles::FileState
+impl core::marker::Sync for phonekit_domain::dotfiles::FileState
+impl core::marker::Unpin for phonekit_domain::dotfiles::FileState
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::FileState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::FileState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::FileState
+pub enum phonekit_domain::PhonekitError
+pub phonekit_domain::PhonekitError::Io(alloc::string::String)
+pub phonekit_domain::PhonekitError::Probe(alloc::string::String)
+pub phonekit_domain::PhonekitError::Sync(alloc::string::String)
+impl core::error::Error for phonekit_domain::PhonekitError
+impl core::fmt::Debug for phonekit_domain::PhonekitError
+pub fn phonekit_domain::PhonekitError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for phonekit_domain::PhonekitError
+pub fn phonekit_domain::PhonekitError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for phonekit_domain::PhonekitError
+impl core::marker::Send for phonekit_domain::PhonekitError
+impl core::marker::Sync for phonekit_domain::PhonekitError
+impl core::marker::Unpin for phonekit_domain::PhonekitError
+impl core::marker::UnsafeUnpin for phonekit_domain::PhonekitError
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::PhonekitError
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::PhonekitError
+pub struct phonekit_domain::AlertEvent
+pub phonekit_domain::AlertEvent::detail: alloc::string::String
+pub phonekit_domain::AlertEvent::kind: &'static str
+impl core::clone::Clone for phonekit_domain::AlertEvent
+pub fn phonekit_domain::AlertEvent::clone(&self) -> phonekit_domain::AlertEvent
+impl core::cmp::PartialEq for phonekit_domain::AlertEvent
+pub fn phonekit_domain::AlertEvent::eq(&self, &phonekit_domain::AlertEvent) -> bool
+impl core::fmt::Debug for phonekit_domain::AlertEvent
+pub fn phonekit_domain::AlertEvent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::AlertEvent
+impl core::marker::Freeze for phonekit_domain::AlertEvent
+impl core::marker::Send for phonekit_domain::AlertEvent
+impl core::marker::Sync for phonekit_domain::AlertEvent
+impl core::marker::Unpin for phonekit_domain::AlertEvent
+impl core::marker::UnsafeUnpin for phonekit_domain::AlertEvent
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::AlertEvent
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::AlertEvent
+pub struct phonekit_domain::BatteryPoll
+pub phonekit_domain::BatteryPoll::alert: core::option::Option<&'static str>
+pub phonekit_domain::BatteryPoll::reading: phonekit_domain::BatteryReading
+pub phonekit_domain::BatteryPoll::skip_logs: bool
+impl core::clone::Clone for phonekit_domain::BatteryPoll
+pub fn phonekit_domain::BatteryPoll::clone(&self) -> phonekit_domain::BatteryPoll
+impl core::cmp::PartialEq for phonekit_domain::BatteryPoll
+pub fn phonekit_domain::BatteryPoll::eq(&self, &phonekit_domain::BatteryPoll) -> bool
+impl core::fmt::Debug for phonekit_domain::BatteryPoll
+pub fn phonekit_domain::BatteryPoll::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::BatteryPoll
+impl core::marker::Freeze for phonekit_domain::BatteryPoll
+impl core::marker::Send for phonekit_domain::BatteryPoll
+impl core::marker::Sync for phonekit_domain::BatteryPoll
+impl core::marker::Unpin for phonekit_domain::BatteryPoll
+impl core::marker::UnsafeUnpin for phonekit_domain::BatteryPoll
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::BatteryPoll
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::BatteryPoll
+pub struct phonekit_domain::BatteryReading
+pub phonekit_domain::BatteryReading::health: phonekit_domain::BatteryHealth
+pub phonekit_domain::BatteryReading::percentage: u8
+pub phonekit_domain::BatteryReading::status: phonekit_domain::ChargeStatus
+impl core::clone::Clone for phonekit_domain::BatteryReading
+pub fn phonekit_domain::BatteryReading::clone(&self) -> phonekit_domain::BatteryReading
+impl core::cmp::Eq for phonekit_domain::BatteryReading
+impl core::cmp::PartialEq for phonekit_domain::BatteryReading
+pub fn phonekit_domain::BatteryReading::eq(&self, &phonekit_domain::BatteryReading) -> bool
+impl core::fmt::Debug for phonekit_domain::BatteryReading
+pub fn phonekit_domain::BatteryReading::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::BatteryReading
+impl core::marker::Freeze for phonekit_domain::BatteryReading
+impl core::marker::Send for phonekit_domain::BatteryReading
+impl core::marker::Sync for phonekit_domain::BatteryReading
+impl core::marker::Unpin for phonekit_domain::BatteryReading
+impl core::marker::UnsafeUnpin for phonekit_domain::BatteryReading
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::BatteryReading
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::BatteryReading
+pub struct phonekit_domain::BootstrapState
+pub phonekit_domain::BootstrapState::checklist: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::BootstrapState::down_files: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::BootstrapState::files: alloc::vec::Vec<phonekit_domain::dotfiles::FileEntry>
+pub phonekit_domain::BootstrapState::missing_packages: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::BootstrapState::missing_repos: alloc::vec::Vec<phonekit_domain::dotfiles::RepoSpec>
+pub phonekit_domain::BootstrapState::secrets_pending: bool
+pub phonekit_domain::BootstrapState::storage_linked: bool
+impl core::clone::Clone for phonekit_domain::dotfiles::BootstrapState
+pub fn phonekit_domain::dotfiles::BootstrapState::clone(&self) -> phonekit_domain::dotfiles::BootstrapState
+impl core::cmp::Eq for phonekit_domain::dotfiles::BootstrapState
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::BootstrapState
+pub fn phonekit_domain::dotfiles::BootstrapState::eq(&self, &phonekit_domain::dotfiles::BootstrapState) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::BootstrapState
+pub fn phonekit_domain::dotfiles::BootstrapState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Freeze for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Send for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Sync for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::Unpin for phonekit_domain::dotfiles::BootstrapState
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::BootstrapState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::BootstrapState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::BootstrapState
+pub struct phonekit_domain::ExifInfo
+pub phonekit_domain::ExifInfo::datetime_original: core::option::Option<alloc::string::String>
+pub phonekit_domain::ExifInfo::height: core::option::Option<u32>
+pub phonekit_domain::ExifInfo::width: core::option::Option<u32>
+impl phonekit_domain::ExifInfo
+pub fn phonekit_domain::ExifInfo::empty() -> Self
+impl core::clone::Clone for phonekit_domain::ExifInfo
+pub fn phonekit_domain::ExifInfo::clone(&self) -> phonekit_domain::ExifInfo
+impl core::cmp::PartialEq for phonekit_domain::ExifInfo
+pub fn phonekit_domain::ExifInfo::eq(&self, &phonekit_domain::ExifInfo) -> bool
+impl core::fmt::Debug for phonekit_domain::ExifInfo
+pub fn phonekit_domain::ExifInfo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::ExifInfo
+impl core::marker::Freeze for phonekit_domain::ExifInfo
+impl core::marker::Send for phonekit_domain::ExifInfo
+impl core::marker::Sync for phonekit_domain::ExifInfo
+impl core::marker::Unpin for phonekit_domain::ExifInfo
+impl core::marker::UnsafeUnpin for phonekit_domain::ExifInfo
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::ExifInfo
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::ExifInfo
+pub struct phonekit_domain::FileEntry
+pub phonekit_domain::FileEntry::mode: u32
+pub phonekit_domain::FileEntry::source: std::path::PathBuf
+pub phonekit_domain::FileEntry::state: phonekit_domain::dotfiles::FileState
+pub phonekit_domain::FileEntry::target: std::path::PathBuf
+impl core::clone::Clone for phonekit_domain::dotfiles::FileEntry
+pub fn phonekit_domain::dotfiles::FileEntry::clone(&self) -> phonekit_domain::dotfiles::FileEntry
+impl core::cmp::Eq for phonekit_domain::dotfiles::FileEntry
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::FileEntry
+pub fn phonekit_domain::dotfiles::FileEntry::eq(&self, &phonekit_domain::dotfiles::FileEntry) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::FileEntry
+pub fn phonekit_domain::dotfiles::FileEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Freeze for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Send for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Sync for phonekit_domain::dotfiles::FileEntry
+impl core::marker::Unpin for phonekit_domain::dotfiles::FileEntry
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::FileEntry
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::FileEntry
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::FileEntry
+pub struct phonekit_domain::IngestOutcome
+pub phonekit_domain::IngestOutcome::alerts: alloc::vec::Vec<phonekit_domain::AlertEvent>
+pub phonekit_domain::IngestOutcome::recorded: bool
+impl core::clone::Clone for phonekit_domain::IngestOutcome
+pub fn phonekit_domain::IngestOutcome::clone(&self) -> phonekit_domain::IngestOutcome
+impl core::cmp::PartialEq for phonekit_domain::IngestOutcome
+pub fn phonekit_domain::IngestOutcome::eq(&self, &phonekit_domain::IngestOutcome) -> bool
+impl core::fmt::Debug for phonekit_domain::IngestOutcome
+pub fn phonekit_domain::IngestOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::IngestOutcome
+impl core::marker::Freeze for phonekit_domain::IngestOutcome
+impl core::marker::Send for phonekit_domain::IngestOutcome
+impl core::marker::Sync for phonekit_domain::IngestOutcome
+impl core::marker::Unpin for phonekit_domain::IngestOutcome
+impl core::marker::UnsafeUnpin for phonekit_domain::IngestOutcome
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::IngestOutcome
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::IngestOutcome
+pub struct phonekit_domain::LocationFix
+pub phonekit_domain::LocationFix::course_deg: core::option::Option<f64>
+pub phonekit_domain::LocationFix::lat: f64
+pub phonekit_domain::LocationFix::lon: f64
+pub phonekit_domain::LocationFix::speed_mps: core::option::Option<f64>
+pub phonekit_domain::LocationFix::time: alloc::string::String
+pub phonekit_domain::LocationFix::tst_epoch: core::option::Option<u64>
+impl core::clone::Clone for phonekit_domain::LocationFix
+pub fn phonekit_domain::LocationFix::clone(&self) -> phonekit_domain::LocationFix
+impl core::cmp::PartialEq for phonekit_domain::LocationFix
+pub fn phonekit_domain::LocationFix::eq(&self, &phonekit_domain::LocationFix) -> bool
+impl core::fmt::Debug for phonekit_domain::LocationFix
+pub fn phonekit_domain::LocationFix::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::LocationFix
+impl core::marker::Freeze for phonekit_domain::LocationFix
+impl core::marker::Send for phonekit_domain::LocationFix
+impl core::marker::Sync for phonekit_domain::LocationFix
+impl core::marker::Unpin for phonekit_domain::LocationFix
+impl core::marker::UnsafeUnpin for phonekit_domain::LocationFix
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::LocationFix
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::LocationFix
+pub struct phonekit_domain::OwnTracksIngest<H: phonekit_domain::LocationHistory>
+impl<H: phonekit_domain::LocationHistory> phonekit_domain::OwnTracksIngest<H>
+pub fn phonekit_domain::OwnTracksIngest<H>::ingest(&self, &phonekit_domain::LocationFix, &phonekit_domain::PhonekitConfig) -> core::result::Result<phonekit_domain::IngestOutcome, phonekit_domain::PhonekitError>
+pub fn phonekit_domain::OwnTracksIngest<H>::new(H) -> Self
+impl<H> core::marker::Freeze for phonekit_domain::OwnTracksIngest<H> where H: core::marker::Freeze
+impl<H> core::marker::Send for phonekit_domain::OwnTracksIngest<H> where H: core::marker::Send
+impl<H> core::marker::Sync for phonekit_domain::OwnTracksIngest<H> where H: core::marker::Sync
+impl<H> core::marker::Unpin for phonekit_domain::OwnTracksIngest<H> where H: core::marker::Unpin
+impl<H> core::marker::UnsafeUnpin for phonekit_domain::OwnTracksIngest<H> where H: core::marker::UnsafeUnpin
+impl<H> core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::OwnTracksIngest<H> where H: core::panic::unwind_safe::RefUnwindSafe
+impl<H> core::panic::unwind_safe::UnwindSafe for phonekit_domain::OwnTracksIngest<H> where H: core::panic::unwind_safe::UnwindSafe
+pub struct phonekit_domain::PhonekitConfig
+pub phonekit_domain::PhonekitConfig::device_name: core::option::Option<alloc::string::String>
+pub phonekit_domain::PhonekitConfig::geofence_lat: core::option::Option<f64>
+pub phonekit_domain::PhonekitConfig::geofence_lon: core::option::Option<f64>
+pub phonekit_domain::PhonekitConfig::geofence_radius_m: core::option::Option<u64>
+pub phonekit_domain::PhonekitConfig::mac_backup_dir: core::option::Option<alloc::string::String>
+pub phonekit_domain::PhonekitConfig::mac_host: core::option::Option<alloc::string::String>
+pub phonekit_domain::PhonekitConfig::mac_key: core::option::Option<alloc::string::String>
+pub phonekit_domain::PhonekitConfig::serve_addr: core::option::Option<alloc::string::String>
+pub phonekit_domain::PhonekitConfig::tile_fetch_enabled: bool
+pub phonekit_domain::PhonekitConfig::watch_quiet_secs: core::option::Option<u64>
+impl core::clone::Clone for phonekit_domain::PhonekitConfig
+pub fn phonekit_domain::PhonekitConfig::clone(&self) -> phonekit_domain::PhonekitConfig
+impl core::cmp::PartialEq for phonekit_domain::PhonekitConfig
+pub fn phonekit_domain::PhonekitConfig::eq(&self, &phonekit_domain::PhonekitConfig) -> bool
+impl core::default::Default for phonekit_domain::PhonekitConfig
+pub fn phonekit_domain::PhonekitConfig::default() -> Self
+impl core::fmt::Debug for phonekit_domain::PhonekitConfig
+pub fn phonekit_domain::PhonekitConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::PhonekitConfig
+impl core::marker::Freeze for phonekit_domain::PhonekitConfig
+impl core::marker::Send for phonekit_domain::PhonekitConfig
+impl core::marker::Sync for phonekit_domain::PhonekitConfig
+impl core::marker::Unpin for phonekit_domain::PhonekitConfig
+impl core::marker::UnsafeUnpin for phonekit_domain::PhonekitConfig
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::PhonekitConfig
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::PhonekitConfig
+pub struct phonekit_domain::RenamePlan
+pub phonekit_domain::RenamePlan::renames: alloc::vec::Vec<(std::path::PathBuf, std::path::PathBuf)>
+pub phonekit_domain::RenamePlan::skipped_no_exif: usize
+impl core::clone::Clone for phonekit_domain::RenamePlan
+pub fn phonekit_domain::RenamePlan::clone(&self) -> phonekit_domain::RenamePlan
+impl core::cmp::PartialEq for phonekit_domain::RenamePlan
+pub fn phonekit_domain::RenamePlan::eq(&self, &phonekit_domain::RenamePlan) -> bool
+impl core::fmt::Debug for phonekit_domain::RenamePlan
+pub fn phonekit_domain::RenamePlan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::RenamePlan
+impl core::marker::Freeze for phonekit_domain::RenamePlan
+impl core::marker::Send for phonekit_domain::RenamePlan
+impl core::marker::Sync for phonekit_domain::RenamePlan
+impl core::marker::Unpin for phonekit_domain::RenamePlan
+impl core::marker::UnsafeUnpin for phonekit_domain::RenamePlan
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::RenamePlan
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::RenamePlan
+pub struct phonekit_domain::RepoSpec
+pub phonekit_domain::RepoSpec::branch: alloc::string::String
+pub phonekit_domain::RepoSpec::name: alloc::string::String
+pub phonekit_domain::RepoSpec::path: std::path::PathBuf
+pub phonekit_domain::RepoSpec::url: alloc::string::String
+impl core::clone::Clone for phonekit_domain::dotfiles::RepoSpec
+pub fn phonekit_domain::dotfiles::RepoSpec::clone(&self) -> phonekit_domain::dotfiles::RepoSpec
+impl core::cmp::Eq for phonekit_domain::dotfiles::RepoSpec
+impl core::cmp::PartialEq for phonekit_domain::dotfiles::RepoSpec
+pub fn phonekit_domain::dotfiles::RepoSpec::eq(&self, &phonekit_domain::dotfiles::RepoSpec) -> bool
+impl core::fmt::Debug for phonekit_domain::dotfiles::RepoSpec
+pub fn phonekit_domain::dotfiles::RepoSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Freeze for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Send for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Sync for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::Unpin for phonekit_domain::dotfiles::RepoSpec
+impl core::marker::UnsafeUnpin for phonekit_domain::dotfiles::RepoSpec
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::dotfiles::RepoSpec
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::dotfiles::RepoSpec
+pub struct phonekit_domain::ServiceState
+pub phonekit_domain::ServiceState::name: alloc::string::String
+pub phonekit_domain::ServiceState::running: bool
+impl core::clone::Clone for phonekit_domain::status::ServiceState
+pub fn phonekit_domain::status::ServiceState::clone(&self) -> phonekit_domain::status::ServiceState
+impl core::cmp::PartialEq for phonekit_domain::status::ServiceState
+pub fn phonekit_domain::status::ServiceState::eq(&self, &phonekit_domain::status::ServiceState) -> bool
+impl core::fmt::Debug for phonekit_domain::status::ServiceState
+pub fn phonekit_domain::status::ServiceState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::ServiceState
+impl core::marker::Freeze for phonekit_domain::status::ServiceState
+impl core::marker::Send for phonekit_domain::status::ServiceState
+impl core::marker::Sync for phonekit_domain::status::ServiceState
+impl core::marker::Unpin for phonekit_domain::status::ServiceState
+impl core::marker::UnsafeUnpin for phonekit_domain::status::ServiceState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::ServiceState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::ServiceState
+pub struct phonekit_domain::StatusReport
+pub phonekit_domain::StatusReport::audit_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::StatusReport::battery: core::option::Option<phonekit_domain::BatteryReading>
+pub phonekit_domain::StatusReport::battery_levels: alloc::vec::Vec<u8>
+pub phonekit_domain::StatusReport::battery_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::StatusReport::device_name: alloc::string::String
+pub phonekit_domain::StatusReport::disk_use_pct: core::option::Option<u8>
+pub phonekit_domain::StatusReport::driving_label: core::option::Option<alloc::string::String>
+pub phonekit_domain::StatusReport::generated_at: alloc::string::String
+pub phonekit_domain::StatusReport::location: core::option::Option<phonekit_domain::LocationFix>
+pub phonekit_domain::StatusReport::location_age_secs: core::option::Option<u64>
+pub phonekit_domain::StatusReport::notes: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::StatusReport::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
+pub phonekit_domain::StatusReport::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
+pub phonekit_domain::StatusReport::thumb_cache_files: usize
+pub phonekit_domain::StatusReport::tile_packs: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::StatusReport::today_miles: f64
+pub phonekit_domain::StatusReport::total_miles: f64
+pub phonekit_domain::StatusReport::uptime_secs: u64
+impl core::clone::Clone for phonekit_domain::status::StatusReport
+pub fn phonekit_domain::status::StatusReport::clone(&self) -> phonekit_domain::status::StatusReport
+impl core::cmp::PartialEq for phonekit_domain::status::StatusReport
+pub fn phonekit_domain::status::StatusReport::eq(&self, &phonekit_domain::status::StatusReport) -> bool
+impl core::fmt::Debug for phonekit_domain::status::StatusReport
+pub fn phonekit_domain::status::StatusReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::StatusReport
+impl core::marker::Freeze for phonekit_domain::status::StatusReport
+impl core::marker::Send for phonekit_domain::status::StatusReport
+impl core::marker::Sync for phonekit_domain::status::StatusReport
+impl core::marker::Unpin for phonekit_domain::status::StatusReport
+impl core::marker::UnsafeUnpin for phonekit_domain::status::StatusReport
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::StatusReport
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::StatusReport
+pub struct phonekit_domain::StatusSnapshot
+pub phonekit_domain::StatusSnapshot::audit_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::StatusSnapshot::battery: core::option::Option<phonekit_domain::BatteryReading>
+pub phonekit_domain::StatusSnapshot::battery_levels: alloc::vec::Vec<u8>
+pub phonekit_domain::StatusSnapshot::battery_tail: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::StatusSnapshot::device_name: alloc::string::String
+pub phonekit_domain::StatusSnapshot::disk_use_pct: core::option::Option<u8>
+pub phonekit_domain::StatusSnapshot::generated_at: alloc::string::String
+pub phonekit_domain::StatusSnapshot::history: alloc::vec::Vec<phonekit_domain::LocationFix>
+pub phonekit_domain::StatusSnapshot::location: core::option::Option<phonekit_domain::LocationFix>
+pub phonekit_domain::StatusSnapshot::notes: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::StatusSnapshot::now_epoch: u64
+pub phonekit_domain::StatusSnapshot::services: alloc::vec::Vec<phonekit_domain::status::ServiceState>
+pub phonekit_domain::StatusSnapshot::syncthing: core::option::Option<phonekit_domain::status::SyncthingState>
+pub phonekit_domain::StatusSnapshot::thumb_cache_files: usize
+pub phonekit_domain::StatusSnapshot::tile_packs: alloc::vec::Vec<alloc::string::String>
+pub phonekit_domain::StatusSnapshot::uptime_secs: u64
+impl core::clone::Clone for phonekit_domain::status::StatusSnapshot
+pub fn phonekit_domain::status::StatusSnapshot::clone(&self) -> phonekit_domain::status::StatusSnapshot
+impl core::cmp::PartialEq for phonekit_domain::status::StatusSnapshot
+pub fn phonekit_domain::status::StatusSnapshot::eq(&self, &phonekit_domain::status::StatusSnapshot) -> bool
+impl core::fmt::Debug for phonekit_domain::status::StatusSnapshot
+pub fn phonekit_domain::status::StatusSnapshot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::StatusSnapshot
+impl core::marker::Freeze for phonekit_domain::status::StatusSnapshot
+impl core::marker::Send for phonekit_domain::status::StatusSnapshot
+impl core::marker::Sync for phonekit_domain::status::StatusSnapshot
+impl core::marker::Unpin for phonekit_domain::status::StatusSnapshot
+impl core::marker::UnsafeUnpin for phonekit_domain::status::StatusSnapshot
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::StatusSnapshot
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::StatusSnapshot
+pub struct phonekit_domain::SyncthingState
+pub phonekit_domain::SyncthingState::global_files: u64
+pub phonekit_domain::SyncthingState::local_files: u64
+pub phonekit_domain::SyncthingState::need_files: u64
+impl core::clone::Clone for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::status::SyncthingState::clone(&self) -> phonekit_domain::status::SyncthingState
+impl core::cmp::PartialEq for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::status::SyncthingState::eq(&self, &phonekit_domain::status::SyncthingState) -> bool
+impl core::fmt::Debug for phonekit_domain::status::SyncthingState
+pub fn phonekit_domain::status::SyncthingState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for phonekit_domain::status::SyncthingState
+impl core::marker::Freeze for phonekit_domain::status::SyncthingState
+impl core::marker::Send for phonekit_domain::status::SyncthingState
+impl core::marker::Sync for phonekit_domain::status::SyncthingState
+impl core::marker::Unpin for phonekit_domain::status::SyncthingState
+impl core::marker::UnsafeUnpin for phonekit_domain::status::SyncthingState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::status::SyncthingState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::status::SyncthingState
+pub struct phonekit_domain::WatchState
+impl phonekit_domain::WatchState
+pub fn phonekit_domain::WatchState::new(core::time::Duration) -> Self
+pub fn phonekit_domain::WatchState::observe(&mut self, phonekit_domain::Snapshot, std::time::SystemTime) -> alloc::vec::Vec<std::path::PathBuf>
+pub fn phonekit_domain::WatchState::prime(&mut self, phonekit_domain::Snapshot)
+impl core::fmt::Debug for phonekit_domain::WatchState
+pub fn phonekit_domain::WatchState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for phonekit_domain::WatchState
+impl core::marker::Send for phonekit_domain::WatchState
+impl core::marker::Sync for phonekit_domain::WatchState
+impl core::marker::Unpin for phonekit_domain::WatchState
+impl core::marker::UnsafeUnpin for phonekit_domain::WatchState
+impl core::panic::unwind_safe::RefUnwindSafe for phonekit_domain::WatchState
+impl core::panic::unwind_safe::UnwindSafe for phonekit_domain::WatchState
+pub trait phonekit_domain::BatteryProbe
+pub fn phonekit_domain::BatteryProbe::read(&self) -> core::result::Result<phonekit_domain::BatteryReading, phonekit_domain::PhonekitError>
+pub trait phonekit_domain::ConfigStore
+pub fn phonekit_domain::ConfigStore::load(&self) -> core::result::Result<phonekit_domain::PhonekitConfig, phonekit_domain::PhonekitError>
+pub fn phonekit_domain::ConfigStore::save(&self, &phonekit_domain::PhonekitConfig) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub trait phonekit_domain::DirectoryScanner
+pub fn phonekit_domain::DirectoryScanner::scan(&self, &std::path::Path) -> phonekit_domain::Snapshot
+pub trait phonekit_domain::ExifExtractor
+pub fn phonekit_domain::ExifExtractor::extract(&self, &std::path::Path) -> phonekit_domain::ExifInfo
+pub trait phonekit_domain::LocationHistory
+pub fn phonekit_domain::LocationHistory::append(&self, &phonekit_domain::LocationFix) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub fn phonekit_domain::LocationHistory::history(&self) -> alloc::vec::Vec<phonekit_domain::LocationFix>
+pub fn phonekit_domain::LocationHistory::latest(&self) -> core::option::Option<phonekit_domain::LocationFix>
+pub trait phonekit_domain::PhotoSync
+pub fn phonekit_domain::PhotoSync::sync(&self, &std::path::Path, &[std::path::PathBuf]) -> core::result::Result<(), phonekit_domain::PhonekitError>
+pub trait phonekit_domain::StatusSource
+pub fn phonekit_domain::StatusSource::snapshot(&self) -> phonekit_domain::status::StatusSnapshot
+pub fn phonekit_domain::apply_settings_form(&phonekit_domain::PhonekitConfig, &[(alloc::string::String, alloc::string::String)]) -> phonekit_domain::PhonekitConfig
+pub fn phonekit_domain::assemble_status(phonekit_domain::status::StatusSnapshot) -> phonekit_domain::status::StatusReport
+pub fn phonekit_domain::battery_alert(&phonekit_domain::BatteryReading, &phonekit_domain::BatteryReading) -> core::option::Option<&'static str>
+pub fn phonekit_domain::battery_line<P: phonekit_domain::BatteryProbe>(&P, &str) -> core::result::Result<alloc::string::String, phonekit_domain::PhonekitError>
+pub fn phonekit_domain::battery_poll<P: phonekit_domain::BatteryProbe>(&P, core::option::Option<&phonekit_domain::BatteryReading>) -> core::result::Result<phonekit_domain::BatteryPoll, phonekit_domain::PhonekitError>
+pub fn phonekit_domain::checkin_filename(&str) -> alloc::string::String
+pub fn phonekit_domain::compass16(f64) -> &'static str
+pub fn phonekit_domain::dedupe_groups(&std::collections::hash::map::HashMap<alloc::string::String, alloc::vec::Vec<alloc::string::String>>) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<alloc::string::String>)>
+pub fn phonekit_domain::dedupe_quarantine_candidates(&[(alloc::string::String, alloc::vec::Vec<alloc::string::String>)], &str) -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_domain::driving_label(&phonekit_domain::LocationFix, core::option::Option<u64>) -> core::option::Option<alloc::string::String>
+pub fn phonekit_domain::duty_poll_secs(core::option::Option<&phonekit_domain::BatteryReading>) -> u64
+pub fn phonekit_domain::duty_skip_logs(&phonekit_domain::BatteryReading) -> bool
+pub fn phonekit_domain::escape_html(&str) -> alloc::string::String
+pub fn phonekit_domain::format_age(u64) -> alloc::string::String
+pub fn phonekit_domain::format_battery_line(&phonekit_domain::BatteryReading, &str) -> alloc::string::String
+pub fn phonekit_domain::format_bootstrap_step(&phonekit_domain::dotfiles::BootstrapStep) -> alloc::string::String
+pub fn phonekit_domain::format_bwtest_line(&str, u64, f64) -> alloc::string::String
+pub fn phonekit_domain::format_dedupe_report(&[(alloc::string::String, alloc::vec::Vec<alloc::string::String>)]) -> alloc::string::String
+pub fn phonekit_domain::format_index_entries<E: phonekit_domain::ExifExtractor>(&std::path::Path, &[(std::path::PathBuf, u64)], &E) -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_domain::format_index_line(&str, u64, &phonekit_domain::ExifInfo) -> alloc::string::String
+pub fn phonekit_domain::format_netinfo_line(&str, &[(alloc::string::String, alloc::string::String)]) -> alloc::string::String
+pub fn phonekit_domain::format_storage_report(&[(alloc::string::String, u64)]) -> alloc::string::String
+pub fn phonekit_domain::format_uptime(u64) -> alloc::string::String
+pub fn phonekit_domain::geofence_transition(&phonekit_domain::LocationFix, &phonekit_domain::LocationFix, f64, f64, u64) -> core::option::Option<&'static str>
+pub fn phonekit_domain::haversine_mi(f64, f64, f64, f64) -> f64
+pub fn phonekit_domain::is_duplicate_fix(&phonekit_domain::LocationFix, &phonekit_domain::LocationFix) -> bool
+pub fn phonekit_domain::is_image_path(&std::path::Path) -> bool
+pub fn phonekit_domain::is_stale_fix(core::option::Option<u64>, core::option::Option<u64>) -> bool
+pub fn phonekit_domain::map_tile(f64, f64, u32) -> (u32, u32, f64, f64)
+pub fn phonekit_domain::md_notes(&[alloc::string::String]) -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_domain::newer_than(&phonekit_domain::Snapshot, std::time::SystemTime) -> alloc::vec::Vec<std::path::PathBuf>
+pub fn phonekit_domain::newest_fix(core::option::Option<phonekit_domain::LocationFix>, core::option::Option<phonekit_domain::LocationFix>) -> core::option::Option<phonekit_domain::LocationFix>
+pub fn phonekit_domain::parse_battery_levels(&str) -> alloc::vec::Vec<u8>
+pub fn phonekit_domain::parse_config(&str) -> phonekit_domain::PhonekitConfig
+pub fn phonekit_domain::parse_form(&str) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub fn phonekit_domain::parse_iso8601_epoch(&str) -> core::option::Option<u64>
+pub fn phonekit_domain::parse_last_gpx_point(&str) -> core::option::Option<phonekit_domain::LocationFix>
+pub fn phonekit_domain::parse_termux_location(&str) -> core::option::Option<phonekit_domain::LocationFix>
+pub fn phonekit_domain::parse_uptime_output(&str) -> u64
+pub fn phonekit_domain::plan_bootstrap(&phonekit_domain::dotfiles::BootstrapState) -> alloc::vec::Vec<phonekit_domain::dotfiles::BootstrapStep>
+pub fn phonekit_domain::plan_renames<E: phonekit_domain::ExifExtractor>(&phonekit_domain::Snapshot, &std::path::Path, &E) -> phonekit_domain::RenamePlan
+pub fn phonekit_domain::quarantine_candidates(&[(alloc::string::String, alloc::vec::Vec<alloc::string::String>)]) -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_domain::rename_target(&str, &str, &mut std::collections::hash::set::HashSet<alloc::string::String>) -> alloc::string::String
+pub fn phonekit_domain::render_battery_json(&phonekit_domain::BatteryReading) -> alloc::string::String
+pub fn phonekit_domain::render_battery_sparkline(&[u8], u32, u32) -> alloc::string::String
+pub fn phonekit_domain::render_checkin_md(&str, &str, core::option::Option<&phonekit_domain::LocationFix>) -> alloc::string::String
+pub fn phonekit_domain::render_gallery_html(&[alloc::string::String]) -> alloc::string::String
+pub fn phonekit_domain::render_interactive_map_html(core::option::Option<&phonekit_domain::LocationFix>) -> alloc::string::String
+pub fn phonekit_domain::render_location_json(&phonekit_domain::LocationFix) -> alloc::string::String
+pub fn phonekit_domain::render_map_html(&phonekit_domain::LocationFix) -> alloc::string::String
+pub fn phonekit_domain::render_settings_html(&phonekit_domain::PhonekitConfig, bool) -> alloc::string::String
+pub fn phonekit_domain::render_status_html(&phonekit_domain::status::StatusReport) -> alloc::string::String
+pub fn phonekit_domain::render_status_json(&phonekit_domain::status::StatusReport) -> alloc::string::String
+pub fn phonekit_domain::render_status_text(&phonekit_domain::status::StatusReport) -> alloc::string::String
+pub fn phonekit_domain::review_gate_lines(&alloc::collections::btree::map::BTreeMap<alloc::string::String, u64>, &alloc::collections::btree::map::BTreeMap<alloc::string::String, u64>) -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_domain::run_once<S: phonekit_domain::PhotoSync>(&mut phonekit_domain::WatchState, &S, &std::path::Path, phonekit_domain::Snapshot, std::time::SystemTime) -> core::result::Result<alloc::vec::Vec<std::path::PathBuf>, phonekit_domain::PhonekitError>
+pub fn phonekit_domain::summarize_drift(&phonekit_domain::dotfiles::BootstrapState) -> alloc::vec::Vec<alloc::string::String>
+pub fn phonekit_domain::trip_miles(&[phonekit_domain::LocationFix], u64) -> (f64, f64)
+pub fn phonekit_domain::url_decode(&str) -> alloc::string::String
+pub fn phonekit_domain::valid_geofence(&phonekit_domain::PhonekitConfig) -> core::option::Option<(f64, f64, u64)>
+pub fn phonekit_domain::valid_quiet_secs(u64) -> u64
+pub fn phonekit_domain::valid_tile(u32, u32, u32) -> bool
+pub type phonekit_domain::Snapshot = std::collections::hash::map::HashMap<std::path::PathBuf, (u64, std::time::SystemTime)>

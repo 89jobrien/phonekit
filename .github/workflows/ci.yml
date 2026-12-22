@@ -43,6 +43,30 @@ jobs:
         with:
           command: check advisories licenses bans
 
+  # Machine-checked public API surface: docs/public-api/*.txt are baselines
+  # generated with the pinned nightly (rustdoc JSON output changes between
+  # nightlies). Regenerate after an intended surface change:
+  #   cargo public-api -p phonekit-domain --simplified --color never \
+  #     > docs/public-api/phonekit-domain.txt
+  # and update docs/API-REFERENCE.md in the same commit.
+  api:
+    runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: nightly-2026-08-21
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-08-21
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo install cargo-public-api --locked
+      - name: Public API matches docs/public-api baselines
+        run: |
+          cargo public-api -p phonekit-domain --simplified --color never > /tmp/api-domain.txt
+          cargo public-api -p phonekit-infra --simplified --color never > /tmp/api-infra.txt
+          diff -u docs/public-api/phonekit-domain.txt /tmp/api-domain.txt
+          diff -u docs/public-api/phonekit-infra.txt /tmp/api-infra.txt
+
   test:
     runs-on: ubuntu-latest
     steps:
@@ -62,7 +86,7 @@ jobs:
   # inventing a merge. main never receives direct commits.
   promote:
     if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
-    needs: [fmt, clippy, test, deny]
+    needs: [fmt, clippy, test, deny, api]
     runs-on: ubuntu-latest
     permissions:
       contents: write

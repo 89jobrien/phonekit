@@ -29,3 +29,11 @@
 - write: ExportReport
 - write: phonekit
 - write: phone dotfiles bootstrap
+- write: Phone Dotfiles Bootstrap Design
+- write: Hexagonal Completion Design
+- write: Phonekit Handoff State
+- write: Phone Home Restore Implementation Plan
+- write: FileEntry
+- write: FileState
+- write: RepoSpec
+- write: repos

@@ -56,20 +56,19 @@ impl Server {
     fn wait_ready(&self) {
         let deadline = Instant::now() + Duration::from_secs(10);
         while Instant::now() < deadline {
-            if let Ok(mut stream) = TcpStream::connect(&self.addr) {
-                if stream
+            if let Ok(mut stream) = TcpStream::connect(&self.addr)
+                && stream
                     .write_all(
                         b"GET /healthz HTTP/1.1\r\nHost: phonekit\r\nConnection: close\r\n\r\n",
                     )
                     .is_ok()
+            {
+                let mut response = String::new();
+                if stream.read_to_string(&mut response).is_ok()
+                    && response.starts_with("HTTP/1.1 200")
+                    && response.ends_with("ok")
                 {
-                    let mut response = String::new();
-                    if stream.read_to_string(&mut response).is_ok()
-                        && response.starts_with("HTTP/1.1 200")
-                        && response.ends_with("ok")
-                    {
-                        return;
-                    }
+                    return;
                 }
             }
             std::thread::sleep(Duration::from_millis(50));

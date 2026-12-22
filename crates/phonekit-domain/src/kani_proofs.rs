@@ -1,10 +1,11 @@
 //! Kani proof harnesses (model-check dimension).
 //!
 //! Deliberately almost empty: nothing in phonekit is safety-critical
-//! arithmetic on hostile input, and there is no `unsafe` anywhere in
-//! the workspace. Property tests (tests/property.rs) cover these
-//! invariants by sampling; Kani is only worth it where the proof is
-//! cheaper than the sampling argument.
+//! arithmetic on hostile input, and there is no `unsafe` in production
+//! code anywhere in the workspace (tests use `unsafe` only for
+//! environment mutation, which edition 2024 requires). Property tests
+//! (tests/property.rs) cover these invariants by sampling; Kani is only
+//! worth it where the proof is cheaper than the sampling argument.
 //!
 //! Two harnesses, both small enough to verify without assumptions:
 //! 1. `valid_tile` zoom guard: symbolic `u32` zoom, no assumption about

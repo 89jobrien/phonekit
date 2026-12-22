@@ -45,7 +45,7 @@ pub(crate) fn tile_pack_names() -> Vec<String> {
 }
 
 fn mbtiles_tile(z: u32, x: u32, y: u32) -> Option<Vec<u8>> {
-    use rusqlite::{params, Connection, OptionalExtension};
+    use rusqlite::{Connection, OptionalExtension, params};
     // mbtiles rows use TMS tile_row (bottom-up); slippy y is top-down.
     let tms_row = ((1u32 << z) - 1).saturating_sub(y);
     for path in mbtiles_candidates() {

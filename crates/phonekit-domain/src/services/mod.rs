@@ -8,15 +8,15 @@ pub mod dotfiles;
 pub mod status;
 
 pub use dotfiles::{
-    format_bootstrap_step, plan_bootstrap, review_gate_lines, summarize_drift, BootstrapState,
-    BootstrapStep, FileEntry, FileState, RepoSpec,
+    BootstrapState, BootstrapStep, FileEntry, FileState, RepoSpec, format_bootstrap_step,
+    plan_bootstrap, review_gate_lines, summarize_drift,
 };
-pub use status::{assemble_status, ServiceState, StatusReport, StatusSnapshot, SyncthingState};
+pub use status::{ServiceState, StatusReport, StatusSnapshot, SyncthingState, assemble_status};
 
 use crate::{
-    battery_alert, duty_skip_logs, format_index_line, geofence_transition, is_duplicate_fix,
-    is_image_path, valid_geofence, valid_quiet_secs, BatteryProbe, BatteryReading, ExifExtractor,
-    LocationFix, LocationHistory, PhonekitConfig, PhonekitError, Snapshot,
+    BatteryProbe, BatteryReading, ExifExtractor, LocationFix, LocationHistory, PhonekitConfig,
+    PhonekitError, Snapshot, battery_alert, duty_skip_logs, format_index_line, geofence_transition,
+    is_duplicate_fix, is_image_path, valid_geofence, valid_quiet_secs,
 };
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -188,13 +188,12 @@ impl<H: LocationHistory> OwnTracksIngest<H> {
         let mut alerts = Vec::new();
         if let (Some(p), Some((center_lat, center_lon, radius_m))) =
             (prev.as_ref(), valid_geofence(cfg))
+            && let Some(kind) = geofence_transition(p, fix, center_lat, center_lon, radius_m)
         {
-            if let Some(kind) = geofence_transition(p, fix, center_lat, center_lon, radius_m) {
-                alerts.push(AlertEvent {
-                    kind,
-                    detail: format!("{},{}", fix.lat, fix.lon),
-                });
-            }
+            alerts.push(AlertEvent {
+                kind,
+                detail: format!("{},{}", fix.lat, fix.lon),
+            });
         }
         Ok(IngestOutcome {
             recorded: !is_dupe,

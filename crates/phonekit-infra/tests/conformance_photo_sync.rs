@@ -86,7 +86,12 @@ fn rsync_photo_sync_satisfies_contract_against_fake_rsync() {
     let mut new_path = std::ffi::OsString::from(bin.as_os_str());
     new_path.push(":");
     new_path.push(&old_path);
-    std::env::set_var("PATH", new_path);
+    // SAFETY: nextest runs each test in its own process, and no other
+    // test in this binary spawns a process or reads PATH concurrently,
+    // so mutating PATH here cannot race.
+    unsafe {
+        std::env::set_var("PATH", new_path);
+    }
 
     let sync = RsyncPhotoSync::new(
         "user@localhost".to_string(),
@@ -130,5 +135,9 @@ fn rsync_photo_sync_satisfies_contract_against_fake_rsync() {
         "contract: empty batch must not spawn rsync"
     );
 
-    std::env::set_var("PATH", old_path);
+    // SAFETY: see the set_var above; the fake-rsync PATH is restored
+    // before this process exits.
+    unsafe {
+        std::env::set_var("PATH", old_path);
+    }
 }

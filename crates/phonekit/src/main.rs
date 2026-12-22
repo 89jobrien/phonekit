@@ -5,8 +5,8 @@
 // gather_status. Watch-loop mechanics (sleep/print/append) stay here by
 // design.
 use domain::{
-    battery_line, dedupe_groups, format_battery_line, format_dedupe_report, format_netinfo_line,
-    format_storage_report, render_status_text, run_once, DirectoryScanner, WatchState,
+    DirectoryScanner, WatchState, battery_line, dedupe_groups, format_battery_line,
+    format_dedupe_report, format_netinfo_line, format_storage_report, render_status_text, run_once,
 };
 use phonekit_domain as domain;
 use phonekit_domain::services::{
@@ -126,15 +126,13 @@ fn run_watch() -> Result<(), domain::PhonekitError> {
                 .as_ref()
                 .map(domain::duty_skip_logs)
                 .unwrap_or(false);
-            if !low_battery {
-                if let Ok(fix) = infra::poll_termux_location("network") {
-                    println!("gps poll ok: {}", domain::render_location_json(&fix));
-                    // Same persistent-store path as OwnTracks posts.
-                    let _ = infra::location_store::record_location(
-                        &fix,
-                        domain::location_record::LocationSource::Termux,
-                    );
-                }
+            if !low_battery && let Ok(fix) = infra::poll_termux_location("network") {
+                println!("gps poll ok: {}", domain::render_location_json(&fix));
+                // Same persistent-store path as OwnTracks posts.
+                let _ = infra::location_store::record_location(
+                    &fix,
+                    domain::location_record::LocationSource::Termux,
+                );
             }
             // Drain the location outbox alongside the poll (queued rows
             // from posts that happened while the Mac was unreachable).

@@ -9,8 +9,8 @@
 //! a trait per infra free function would be premature abstraction
 //! (joe-conventions: duplication over speculative abstraction).
 
-use crate::services::StatusSnapshot;
 use crate::BatteryReading;
+use crate::services::StatusSnapshot;
 use crate::{LocationFix, PhonekitConfig, PhonekitError, Snapshot};
 use std::path::{Path, PathBuf};
 

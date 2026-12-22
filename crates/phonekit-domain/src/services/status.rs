@@ -4,7 +4,7 @@
 //! snapshot; the derivations (location age, trip miles, driving
 //! label) are the only business rules here.
 
-use crate::{driving_label, trip_miles, BatteryReading, LocationFix};
+use crate::{BatteryReading, LocationFix, driving_label, trip_miles};
 
 /// Raw, un-derived status inputs collected by a `StatusSource` adapter.
 /// `history` and `now_epoch` feed the trip-mile derivation and are not

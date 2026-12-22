@@ -594,10 +594,11 @@ fn ensure_authorized_key_at(path: &std::path::Path, pubkey_line: &str) -> bool {
     if existing.lines().any(|l| l.trim() == line) {
         return true;
     }
-    if let Some(parent) = path.parent() {
-        if std::fs::create_dir_all(parent).is_err() {
-            return false;
-        }
+    if path
+        .parent()
+        .is_some_and(|parent| std::fs::create_dir_all(parent).is_err())
+    {
+        return false;
     }
     let mut text = existing;
     if !text.is_empty() && !text.ends_with('\n') {
@@ -890,10 +891,9 @@ fn smoke() -> bool {
 fn conf_value(key: &str) -> String {
     let text = std::fs::read_to_string(home().join(".swiftbar/phonekit.conf")).unwrap_or_default();
     for line in text.lines() {
-        if let Some((k, v)) = line.split_once('=') {
-            if k.trim() == key {
-                return v.trim().to_string();
-            }
+        match line.split_once('=') {
+            Some((k, v)) if k.trim() == key => return v.trim().to_string(),
+            _ => {}
         }
     }
     String::new()
@@ -947,20 +947,22 @@ fn swiftbar() -> bool {
     );
     println!("---");
     println!("Phone page: UP ({status})");
-    if let Some(loc) = &loc_val {
-        if let (Some(lat), Some(lon)) = (loc["lat"].as_f64(), loc["lon"].as_f64()) {
-            let age = loc_age.unwrap_or(0);
+    if let Some(loc) = &loc_val
+        && let (Some(lat), Some(lon)) = (loc["lat"].as_f64(), loc["lon"].as_f64())
+    {
+        let age = loc_age.unwrap_or(0);
+        println!(
+            "Location: {}{lat}, {lon} ({age}s ago)",
+            if stale { "STALE " } else { "" }
+        );
+        let provider = map_provider();
+        if provider != "google" && provider != "none" {
+            println!("Open map at phone (Apple) | href=https://maps.apple.com/?q={lat},{lon}");
+        }
+        if provider == "google" || provider == "both" {
             println!(
-                "Location: {}{lat}, {lon} ({age}s ago)",
-                if stale { "STALE " } else { "" }
+                "Open map at phone (Google) | href=https://www.google.com/maps/search/?api=1&query={lat},{lon}"
             );
-            let provider = map_provider();
-            if provider != "google" && provider != "none" {
-                println!("Open map at phone (Apple) | href=https://maps.apple.com/?q={lat},{lon}");
-            }
-            if provider == "google" || provider == "both" {
-                println!("Open map at phone (Google) | href=https://www.google.com/maps/search/?api=1&query={lat},{lon}");
-            }
         }
     }
     println!("Open status page | href=http://localhost:8399/");
@@ -1024,12 +1026,10 @@ fn collect_gpx(dir: &PathBuf, depth: u32, out: &mut Vec<(SystemTime, PathBuf)>) 
             .and_then(|e| e.to_str())
             .map(|e| e.eq_ignore_ascii_case("gpx"))
             .unwrap_or(false)
+            && let Ok(meta) = std::fs::metadata(&path)
+            && let Ok(modified) = meta.modified()
         {
-            if let Ok(meta) = std::fs::metadata(&path) {
-                if let Ok(modified) = meta.modified() {
-                    out.push((modified, path));
-                }
-            }
+            out.push((modified, path));
         }
     }
 }
@@ -1053,14 +1053,14 @@ fn mac_gpx_fix() -> Option<phonekit_domain::LocationFix> {
 /// Folds the newest GPX fix into the store (idempotent by natural
 /// key) so queries see one table regardless of source.
 fn sync_gpx_into_store(store: &phonekit_infra::location_store::LocationStore) {
-    if let Some(fix) = mac_gpx_fix() {
-        if let Some(rec) = phonekit_domain::location_record::LocationRecord::from_fix(
+    if let Some(fix) = mac_gpx_fix()
+        && let Some(rec) = phonekit_domain::location_record::LocationRecord::from_fix(
             &fix,
             phonekit_domain::location_record::LocationSource::Gpx,
             "phone",
-        ) {
-            let _ = store.insert(&rec, true);
-        }
+        )
+    {
+        let _ = store.insert(&rec, true);
     }
 }
 
@@ -1976,10 +1976,10 @@ fn handle_events_post(stream: &mut TcpStream, body: &str) {
     };
     let mut stored = 0;
     for v in &rows {
-        if let Some(rec) = phonekit_infra::location_store::record_from_json(v) {
-            if store.insert(&rec, true).unwrap_or(false) {
-                stored += 1;
-            }
+        if let Some(rec) = phonekit_infra::location_store::record_from_json(v)
+            && store.insert(&rec, true).unwrap_or(false)
+        {
+            stored += 1;
         }
     }
     ingest_respond(stream, 200, "OK", "text/plain", &format!("stored {stored}"));
@@ -2024,11 +2024,13 @@ fn ingest() -> ! {
     // Track the Mac's own location into the same store every 5 min:
     // when the phone is dead (or its GPS frozen) the Mac is the only
     // witness of movement. Own thread so probes never block serving.
-    std::thread::spawn(|| loop {
-        if let Some(store) = mac_store() {
-            record_mac_location(&store);
+    std::thread::spawn(|| {
+        loop {
+            if let Some(store) = mac_store() {
+                record_mac_location(&store);
+            }
+            std::thread::sleep(Duration::from_secs(300));
         }
-        std::thread::sleep(Duration::from_secs(300));
     });
     let addr = ("127.0.0.1", INGEST_PORT);
     let listener = TcpListener::bind(addr).expect("bind ingest listener");

@@ -25,17 +25,17 @@ pub fn net_addrs() -> Vec<(String, String)> {
     let mut result = Vec::new();
     for line in text.lines() {
         let trimmed = line.trim();
-        if let Some(rest) = trimmed.strip_prefix("inet ") {
-            if iface != "lo" {
-                if let Some(ip) = rest.split_whitespace().next() {
-                    let ip = ip.split('/').next().unwrap_or(ip);
-                    result.push((iface.clone(), ip.to_string()));
-                }
-            }
-        } else if let Some(name) = trimmed.split(':').next() {
-            if !name.is_empty() && !name.contains(' ') {
-                iface = name.to_string();
-            }
+        if let Some(rest) = trimmed.strip_prefix("inet ")
+            && iface != "lo"
+            && let Some(ip) = rest.split_whitespace().next()
+        {
+            let ip = ip.split('/').next().unwrap_or(ip);
+            result.push((iface.clone(), ip.to_string()));
+        } else if let Some(name) = trimmed.split(':').next()
+            && !name.is_empty()
+            && !name.contains(' ')
+        {
+            iface = name.to_string();
         }
     }
     result

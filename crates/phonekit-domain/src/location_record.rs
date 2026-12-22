@@ -9,7 +9,7 @@
 //! jitter is filtered at query time (`dedupe_fixes`) so the raw
 //! data stays available for later analysis.
 
-use super::{is_duplicate_fix, trip_miles, LocationFix};
+use super::{LocationFix, is_duplicate_fix, trip_miles};
 
 /// Where a fix came from. Part of the natural key: the same instant
 /// reported by OwnTracks and by a GPX track is two rows (each source

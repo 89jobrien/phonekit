@@ -34,7 +34,7 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy --workspace --all-targets
+      - run: cargo clippy --workspace --all-targets --locked
       # TODO(ci): add cargo-deny job once deny.toml exists (30-60%
       # adoption convention — opt-in per repo, not yet adopted here).
 
@@ -45,7 +45,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@nextest
-      - run: cargo nextest run --workspace
+      - run: cargo nextest run --workspace --locked
       # TODO(ci): insta snapshot review belongs here if/when insta
       # tests land (see phonekit-domain render/mod.rs stub).
       # Fuzzing runs in its own workflow (fuzz.yml): nightly, 30s per

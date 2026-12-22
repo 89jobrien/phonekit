@@ -1,6 +1,8 @@
 target/
 .DS_Store
-Cargo.lock
+# The workspace lock is committed (CI builds --locked); the excluded
+# nightly-only fuzz crate keeps its own, untracked lock.
+/fuzz/Cargo.lock
 
 # handoff-begin
 .ctx/*

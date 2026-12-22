@@ -569,9 +569,11 @@ mod tests {
 
     #[test]
     fn checkin_filename_has_no_colons() {
-        assert!(checkin_filename("2026-12-12T02:00:00-0500")
-            .chars()
-            .all(|c| c != ':'));
+        assert!(
+            checkin_filename("2026-12-12T02:00:00-0500")
+                .chars()
+                .all(|c| c != ':')
+        );
     }
 
     #[test]

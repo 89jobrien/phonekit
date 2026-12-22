@@ -43,20 +43,20 @@ pub mod tiles;
 pub use bringup::bring_up;
 pub use config_store::{read_config, write_config};
 pub use dotfiles::{
-    bootstrap, default_dotfiles_root, dotfiles_export, dotfiles_status, Dotfiles, ExportReport,
-    Manifest, PathRecord, PathsManifest,
+    Dotfiles, ExportReport, Manifest, PathRecord, PathsManifest, bootstrap, default_dotfiles_root,
+    dotfiles_export, dotfiles_status,
 };
-pub use exif::{extract_exif, KamadakExifExtractor};
+pub use exif::{KamadakExifExtractor, extract_exif};
 pub use fs::{
-    append_line, dir_total_bytes, hash_dupes, move_to_quarantine, rotate_if_large, scan,
-    write_alert, FilesystemScanner,
+    FilesystemScanner, append_line, dir_total_bytes, hash_dupes, move_to_quarantine,
+    rotate_if_large, scan, write_alert,
 };
 pub use http::{gallery_entries, render_note_at, serve};
-pub use location::{latest_location, FileLocationHistory};
+pub use location::{FileLocationHistory, latest_location};
 pub use ops::{bwtest, git_backup, make_qr_png, net_addrs, ship_logs, storage_rows};
-pub use rsync::{rsync_to_mac, sync_all_now, RsyncPhotoSync};
-pub use status::{gather_status, TermuxStatusSource};
-pub use termux::{clipboard_get, clipboard_set, poll_termux_location, TermuxBatteryProbe};
+pub use rsync::{RsyncPhotoSync, rsync_to_mac, sync_all_now};
+pub use status::{TermuxStatusSource, gather_status};
+pub use termux::{TermuxBatteryProbe, clipboard_get, clipboard_set, poll_termux_location};
 
 // Cross-module internals: not part of the public API.
 pub(crate) use config_store::{default_config_store, device_name};

@@ -2,9 +2,6 @@
 # Crate split (hexagonal): phonekit-domain holds pure logic + ports,
 # phonekit-infra holds adapters, phonekit is the composition root binary,
 # phonekit-mac is the macOS companion binary.
-# TODO(edition): bump workspace edition 2021 -> 2024 once CI is green
-# (2024 is the workspace default elsewhere; 2021 kept for this migration
-# so the crate move is a pure restructure with no semantics change).
 [workspace]
 resolver = "2"
 members = [
@@ -24,7 +21,7 @@ default-members = [
 exclude = ["fuzz"]
 
 [workspace.package]
-edition = "2021"
+edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/89jobrien/phonekit"
 authors = ["Joseph O'Brien"]

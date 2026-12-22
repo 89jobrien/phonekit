@@ -7,11 +7,11 @@
 //! `~/.phonekit.toml`, which would silently detach a symlink.
 
 use crate::*;
-use phonekit_domain::services::dotfiles::{
-    format_bootstrap_step, plan_bootstrap, review_gate_lines, summarize_drift, BootstrapState,
-    BootstrapStep, FileEntry, FileState, RepoSpec,
-};
 use phonekit_domain::PhonekitError;
+use phonekit_domain::services::dotfiles::{
+    BootstrapState, BootstrapStep, FileEntry, FileState, RepoSpec, format_bootstrap_step,
+    plan_bootstrap, review_gate_lines, summarize_drift,
+};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -316,7 +316,7 @@ impl Dotfiles {
                             return Err(PhonekitError::Io(format!(
                                 "remove {}: {e}",
                                 down.display()
-                            )))
+                            )));
                         }
                     }
                 }
@@ -592,14 +592,13 @@ impl Dotfiles {
             .status()
             .map(|s| s.success())
             .unwrap_or(false)
+            && let Ok(out) = Command::new("age-keygen").arg("-y").arg(&key).output()
         {
-            if let Ok(out) = Command::new("age-keygen").arg("-y").arg(&key).output() {
-                let pubdest = self.root.join("pubkeys/phone-age.pub");
-                if let Some(parent) = pubdest.parent() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
-                let _ = std::fs::write(&pubdest, &out.stdout);
+            let pubdest = self.root.join("pubkeys/phone-age.pub");
+            if let Some(parent) = pubdest.parent() {
+                let _ = std::fs::create_dir_all(parent);
             }
+            let _ = std::fs::write(&pubdest, &out.stdout);
         }
     }
 
@@ -697,10 +696,10 @@ fn collect_snapshot_files(root: &Path, dir: &Path, out: &mut Vec<String>) {
         };
         if ft.is_dir() {
             collect_snapshot_files(root, &path, out);
-        } else if ft.is_file() {
-            if let Ok(rel) = path.strip_prefix(root) {
-                out.push(rel.to_string_lossy().replace('\\', "/"));
-            }
+        } else if ft.is_file()
+            && let Ok(rel) = path.strip_prefix(root)
+        {
+            out.push(rel.to_string_lossy().replace('\\', "/"));
         }
     }
 }
@@ -1013,10 +1012,11 @@ mod tests {
         let report = d.export(&m).expect("export");
         assert!(!d.root.join("snapshot/home/target/debug/x").exists());
         assert!(!d.root.join("snapshot/home/battery.log").exists());
-        assert!(!d
-            .root
-            .join("snapshot/home/.cargo/credentials.toml")
-            .exists());
+        assert!(
+            !d.root
+                .join("snapshot/home/.cargo/credentials.toml")
+                .exists()
+        );
         let paths = d.load_paths().expect("paths after export");
         assert!(paths.contains_key("home/.bashrc"));
         assert!(paths.contains_key("home/.cargo/config.toml"));

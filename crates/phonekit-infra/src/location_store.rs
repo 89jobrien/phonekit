@@ -8,9 +8,9 @@
 //! Syncthing-synced between devices: SQLite locking is unsafe on
 //! network/synced filesystems and concurrent writers corrupt it.
 
-use phonekit_domain::location_record::{LocationRecord, LocationSource, SCHEMA_SQL};
 use phonekit_domain::PhonekitError;
-use rusqlite::{params, Connection, OptionalExtension};
+use phonekit_domain::location_record::{LocationRecord, LocationSource, SCHEMA_SQL};
+use rusqlite::{Connection, OptionalExtension, params};
 use std::io::{Read as _, Write as _};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::Path;
@@ -232,10 +232,10 @@ impl LocationStore {
                 speed_mps: v["vel"].as_f64(),
                 course_deg: v["cog"].as_f64(),
             };
-            if let Some(rec) = LocationRecord::from_fix(&fix, source, device) {
-                if self.insert(&rec, true)? {
-                    inserted += 1;
-                }
+            if let Some(rec) = LocationRecord::from_fix(&fix, source, device)
+                && self.insert(&rec, true)?
+            {
+                inserted += 1;
             }
         }
         Ok(inserted)

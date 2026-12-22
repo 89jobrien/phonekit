@@ -16,7 +16,7 @@ pub use status::{ServiceState, StatusReport, StatusSnapshot, SyncthingState, ass
 use crate::{
     BatteryProbe, BatteryReading, ExifExtractor, LocationFix, LocationHistory, PhonekitConfig,
     PhonekitError, Snapshot, battery_alert, duty_skip_logs, format_index_line, geofence_transition,
-    is_duplicate_fix, is_image_path, valid_geofence, valid_quiet_secs,
+    is_duplicate_fix, is_image_path, valid_geofence, valid_quiet_secs, valid_refresh_secs,
 };
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -221,6 +221,14 @@ pub fn apply_settings_form(cfg: &PhonekitConfig, fields: &[(String, String)]) ->
     }
     if let Some(q) = get("watch_quiet_secs").and_then(|v| v.trim().parse::<u64>().ok()) {
         cfg.watch_quiet_secs = Some(valid_quiet_secs(q));
+    }
+    if let Some(r) = get("page_refresh_secs").and_then(|v| v.trim().parse::<u64>().ok()) {
+        cfg.page_refresh_secs = Some(valid_refresh_secs(r));
+    } else if get("page_refresh_secs")
+        .map(|v| v.trim().is_empty())
+        .unwrap_or(false)
+    {
+        cfg.page_refresh_secs = None;
     }
     if let Some(v) = get("tile_fetch_enabled") {
         cfg.tile_fetch_enabled = v != "disabled";
@@ -601,6 +609,23 @@ mod tests {
         assert_eq!(
             apply_settings_form(&cfg, &fields(&[("watch_quiet_secs", "99999")])).watch_quiet_secs,
             Some(3600)
+        );
+    }
+
+    #[test]
+    fn apply_settings_form_sets_and_clears_page_refresh() {
+        let cfg = PhonekitConfig::default();
+        assert_eq!(
+            apply_settings_form(&cfg, &fields(&[("page_refresh_secs", "1")])).page_refresh_secs,
+            Some(5)
+        );
+        let set = PhonekitConfig {
+            page_refresh_secs: Some(30),
+            ..PhonekitConfig::default()
+        };
+        assert_eq!(
+            apply_settings_form(&set, &fields(&[("page_refresh_secs", "")])).page_refresh_secs,
+            None
         );
     }
 

@@ -705,10 +705,12 @@ mod tests {
 
     #[test]
     fn legacy_config_parses_scalar_fields() {
-        let cfg =
-            parse_config("device_name=Bob's Phone\nwatch_quiet_secs=30\ntile_fetch_enabled=off\n");
+        let cfg = parse_config(
+            "device_name=Bob's Phone\nwatch_quiet_secs=30\npage_refresh_secs=45\ntile_fetch_enabled=off\n",
+        );
         assert_eq!(cfg.device_name.as_deref(), Some("Bob's Phone"));
         assert_eq!(cfg.watch_quiet_secs, Some(30));
+        assert_eq!(cfg.page_refresh_secs, Some(45));
         assert!(!cfg.tile_fetch_enabled);
     }
 
@@ -853,6 +855,7 @@ mod tests {
             location_age_secs: Some(300),
             notes: vec!["README.md".to_string()],
             battery_tail: vec![],
+            page_refresh_secs: Some(30),
         }
     }
 
@@ -875,6 +878,22 @@ mod tests {
         assert!(text.contains("syncthing DCIM: 270/273, 3 needed"));
         assert!(text.contains("driven today: 12.3 mi"));
         assert!(text.contains("Driving 60 mph E"));
+    }
+
+    #[test]
+    fn status_html_includes_refresh_and_favicon() {
+        let html = render_status_html(&status_fixture());
+        assert!(html.contains("<meta http-equiv=\"refresh\" content=\"30\">"));
+        assert!(html.contains("rel=\"icon\""));
+    }
+
+    #[test]
+    fn status_html_no_refresh_when_unset() {
+        let report = StatusReport {
+            page_refresh_secs: None,
+            ..status_fixture()
+        };
+        assert!(!render_status_html(&report).contains("http-equiv=\"refresh\""));
     }
 
     #[test]

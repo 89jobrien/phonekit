@@ -168,11 +168,12 @@ proptest! {
         tile in any::<bool>(),
     ) {
         let text = format!(
-            "device_name={name}\nwatch_quiet_secs={quiet}\ntile_fetch_enabled={tile}\n"
+            "device_name={name}\nwatch_quiet_secs={quiet}\npage_refresh_secs={quiet}\ntile_fetch_enabled={tile}\n"
         );
         let cfg = parse_config(&text);
         prop_assert_eq!(cfg.device_name.as_deref(), Some(name.as_str()));
         prop_assert_eq!(cfg.watch_quiet_secs, Some(quiet));
+        prop_assert_eq!(cfg.page_refresh_secs, Some(quiet));
         prop_assert_eq!(cfg.tile_fetch_enabled, tile);
     }
 

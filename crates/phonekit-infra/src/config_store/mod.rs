@@ -25,6 +25,7 @@ struct TomlGeofence {
 struct TomlConfig {
     device_name: Option<String>,
     watch_quiet_secs: Option<u64>,
+    page_refresh_secs: Option<u64>,
     tile_fetch_enabled: Option<bool>,
     mac_host: Option<String>,
     mac_key: Option<String>,
@@ -42,6 +43,7 @@ pub fn parse_toml_config(text: &str) -> Option<PhonekitConfig> {
     Some(PhonekitConfig {
         device_name: parsed.device_name,
         watch_quiet_secs: parsed.watch_quiet_secs,
+        page_refresh_secs: parsed.page_refresh_secs,
         tile_fetch_enabled: parsed.tile_fetch_enabled.unwrap_or(true),
         mac_host: parsed.mac_host,
         mac_key: parsed.mac_key,
@@ -66,6 +68,9 @@ fn render_toml_config(cfg: &PhonekitConfig) -> String {
     }
     if let Some(q) = cfg.watch_quiet_secs {
         out.push_str(&format!("watch_quiet_secs = {q}\n"));
+    }
+    if let Some(r) = cfg.page_refresh_secs {
+        out.push_str(&format!("page_refresh_secs = {r}\n"));
     }
     out.push_str(&format!(
         "tile_fetch_enabled = {}\n",
@@ -201,6 +206,7 @@ mod tests {
         PhonekitConfig {
             device_name: Some("Bob's \"Phone\"".to_string()),
             watch_quiet_secs: Some(30),
+            page_refresh_secs: Some(30),
             tile_fetch_enabled: false,
             mac_host: Some("u@h".to_string()),
             mac_key: Some("~/.ssh/k".to_string()),

@@ -404,6 +404,10 @@ pub fn render_settings_html(cfg: &PhonekitConfig, saved: bool) -> String {
         .watch_quiet_secs
         .map(|q| q.to_string())
         .unwrap_or_default();
+    let refresh_val = cfg
+        .page_refresh_secs
+        .map(|r| r.to_string())
+        .unwrap_or_default();
     let geo_lat_val = cfg.geofence_lat.map(|v| v.to_string()).unwrap_or_default();
     let geo_lon_val = cfg.geofence_lon.map(|v| v.to_string()).unwrap_or_default();
     let geo_radius_val = cfg
@@ -424,6 +428,7 @@ pub fn render_settings_html(cfg: &PhonekitConfig, saved: bool) -> String {
          <form method=\"post\" action=\"/settings\">\
          <label>Device name<input name=\"device_name\" value=\"{device_val}\"></label>\
          <label>Watch quiet period (seconds, 5-3600, blank = 60s default)<input name=\"watch_quiet_secs\" type=\"number\" min=\"5\" max=\"3600\" value=\"{quiet_val}\"></label>\
+         <label>Status page auto-refresh (seconds, 5-3600, blank = off)<input name=\"page_refresh_secs\" type=\"number\" min=\"5\" max=\"3600\" value=\"{refresh_val}\"></label>\
          <label>Tile fetching (server-side fetch on cache/mbtiles miss)<select name=\"tile_fetch_enabled\"><option value=\"enabled\"{enabled_sel}>Enabled</option><option value=\"disabled\"{disabled_sel}>Disabled (cache/mbtiles only)</option></select></label>\
          <label>Geofence latitude (blank = off)<input name=\"geofence_lat\" type=\"number\" step=\"any\" value=\"{geo_lat_val}\"></label>\
          <label>Geofence longitude<input name=\"geofence_lon\" type=\"number\" step=\"any\" value=\"{geo_lon_val}\"></label>\
@@ -627,9 +632,14 @@ pub fn render_status_html(report: &StatusReport) -> String {
         Some(fix) => render_map_html(fix),
         None => String::new(),
     };
+    let refresh = match report.page_refresh_secs {
+        Some(secs) if secs > 0 => format!("<meta http-equiv=\"refresh\" content=\"{secs}\">"),
+        _ => String::new(),
+    };
     format!(
         "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
+         <link rel=\"icon\" href=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📱</text></svg>\">{refresh}\
          <title>{device} status</title>\
          <style>body{{font-family:system-ui,sans-serif;background:#111;color:#eee;max-width:720px;margin:2rem auto;padding:0 1rem}}a{{color:#8ab4ff}}pre{{background:#1c1c1c;padding:1rem;overflow-x:auto}}.map{{position:relative;width:384px;height:384px;overflow:hidden;border-radius:8px;margin:.5rem 0}}.map img{{position:absolute;width:256px;height:256px}}.marker{{position:absolute;width:14px;height:14px;background:#e33;border:2px solid #fff;border-radius:50%;left:185px;top:185px;box-shadow:0 0 4px #0008}}</style>\
          </head><body><h1>{device} status</h1>\

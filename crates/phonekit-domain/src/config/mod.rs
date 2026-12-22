@@ -6,6 +6,7 @@
 pub struct PhonekitConfig {
     pub device_name: Option<String>,
     pub watch_quiet_secs: Option<u64>,
+    pub page_refresh_secs: Option<u64>,
     pub tile_fetch_enabled: bool,
     pub mac_host: Option<String>,
     pub mac_key: Option<String>,
@@ -21,6 +22,7 @@ impl Default for PhonekitConfig {
         PhonekitConfig {
             device_name: None,
             watch_quiet_secs: None,
+            page_refresh_secs: None,
             tile_fetch_enabled: true,
             mac_host: None,
             mac_key: None,
@@ -51,6 +53,11 @@ pub fn parse_config(text: &str) -> PhonekitConfig {
                 "watch_quiet_secs" => {
                     if let Ok(n) = value.parse::<u64>() {
                         cfg.watch_quiet_secs = Some(n);
+                    }
+                }
+                "page_refresh_secs" => {
+                    if let Ok(n) = value.parse::<u64>() {
+                        cfg.page_refresh_secs = Some(n);
                     }
                 }
                 "geofence_lat" => {
@@ -99,6 +106,12 @@ pub fn parse_config(text: &str) -> PhonekitConfig {
 }
 
 pub fn valid_quiet_secs(v: u64) -> u64 {
+    v.clamp(5, 3600)
+}
+
+/// Status-page auto-refresh interval; same bounds as the watch quiet
+/// period. Absent means no auto-refresh.
+pub fn valid_refresh_secs(v: u64) -> u64 {
     v.clamp(5, 3600)
 }
 

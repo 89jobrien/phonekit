@@ -27,6 +27,7 @@ pub struct StatusSnapshot {
     pub audit_tail: Vec<String>,
     pub battery_levels: Vec<u8>,
     pub battery_tail: Vec<String>,
+    pub page_refresh_secs: Option<u64>,
 }
 
 /// Derives the report fields the page needs (location age, trip
@@ -61,6 +62,7 @@ pub fn assemble_status(snapshot: StatusSnapshot) -> StatusReport {
         battery_levels: snapshot.battery_levels,
         notes: snapshot.notes,
         battery_tail: snapshot.battery_tail,
+        page_refresh_secs: snapshot.page_refresh_secs,
     }
 }
 
@@ -97,6 +99,7 @@ pub struct StatusReport {
     pub battery_levels: Vec<u8>,
     pub notes: Vec<String>,
     pub battery_tail: Vec<String>,
+    pub page_refresh_secs: Option<u64>,
 }
 
 #[cfg(test)]
@@ -140,6 +143,7 @@ mod tests {
             audit_tail: Vec::new(),
             battery_levels: Vec::new(),
             battery_tail: Vec::new(),
+            page_refresh_secs: Some(30),
         }
     }
 
@@ -156,6 +160,7 @@ mod tests {
         let report = assemble_status(FakeSource(snapshot()).snapshot());
         assert_eq!(report.location_age_secs, Some(60));
         assert_eq!(report.driving_label.as_deref(), Some("Driving 22 mph E"));
+        assert_eq!(report.page_refresh_secs, Some(30));
         assert_eq!((report.today_miles, report.total_miles), (0.0, 0.0));
     }
 

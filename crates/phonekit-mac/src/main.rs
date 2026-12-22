@@ -1256,6 +1256,7 @@ fn mirror_report() -> phonekit_domain::StatusReport {
         driving_label,
         audit_tail: mac_audit_tail(),
         battery_levels: Vec::new(),
+        page_refresh_secs: None,
     }
 }
 

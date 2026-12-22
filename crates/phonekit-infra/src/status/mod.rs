@@ -137,6 +137,7 @@ impl phonekit_domain::StatusSource for TermuxStatusSource {
             audit_tail: audit_tail(),
             battery_levels: battery_levels(),
             battery_tail: battery_tail(),
+            page_refresh_secs: read_config().page_refresh_secs,
         }
     }
 }

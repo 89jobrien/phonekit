@@ -50,7 +50,10 @@ fn tailscale_socket() -> PathBuf {
 /// local SSH tunnel (custom backup) is only used when that listener is
 /// down.
 fn phone_page_base() -> (String, bool) {
-    let direct = format!("http://{}:8399", phone_ip());
+    let Some(ip) = phone_ip() else {
+        return ("http://127.0.0.1:8399".to_string(), false);
+    };
+    let direct = format!("http://{ip}:8399");
     let health = run_output(
         "curl",
         &[
@@ -91,13 +94,11 @@ fn phone_get(base: &str, direct: bool, path: &str, max_time: &str) -> String {
     }
 }
 
-fn phone_ip() -> String {
+/// Phone tailnet address from ~/.swiftbar/phonekit.conf (`phone_ip`).
+/// No personal default is compiled into published source.
+fn phone_ip() -> Option<String> {
     let v = conf_value("phone_ip");
-    if v.is_empty() {
-        "100.72.96.9".to_string()
-    } else {
-        v
-    }
+    if v.is_empty() { None } else { Some(v) }
 }
 
 /// Whether the phone peer is online on the tailnet, via the local
@@ -117,7 +118,7 @@ fn phone_peer_online() -> Option<bool> {
         ],
     );
     let v: serde_json::Value = serde_json::from_str(&out).ok()?;
-    let ip = phone_ip();
+    let ip = phone_ip()?;
     v["Peer"].as_object()?.values().find(|p| {
         p["TailscaleIPs"]
             .as_array()
@@ -364,15 +365,14 @@ fn tunnel() -> ! {
             std::thread::sleep(Duration::from_secs(30));
             continue;
         }
-        let phone_ip = conf_value("phone_ip");
+        let Some(phone_ip) = phone_ip() else {
+            eprintln!("phonekit-mac tunnel: phone_ip is not set in ~/.swiftbar/phonekit.conf");
+            std::thread::sleep(Duration::from_secs(30));
+            continue;
+        };
         let phone_port = conf_value("phone_port");
         let spec = format!(
-            "8399:{}:{}",
-            if phone_ip.is_empty() {
-                "100.72.96.9"
-            } else {
-                &phone_ip
-            },
+            "8399:{phone_ip}:{}",
             if phone_port.is_empty() {
                 "8399"
             } else {

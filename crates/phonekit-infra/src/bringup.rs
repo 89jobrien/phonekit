@@ -386,7 +386,7 @@ mod tests {
     fn health_probe_addr_maps_wildcard_binds_to_loopback() {
         assert_eq!(health_probe_addr("0.0.0.0:8399"), "127.0.0.1:8399");
         assert_eq!(health_probe_addr("[::]:8399"), "[::1]:8399");
-        assert_eq!(health_probe_addr("100.72.96.9:8399"), "100.72.96.9:8399");
+        assert_eq!(health_probe_addr("192.0.2.10:8399"), "192.0.2.10:8399");
         assert_eq!(health_probe_addr("127.0.0.1:8399"), "127.0.0.1:8399");
     }
 }

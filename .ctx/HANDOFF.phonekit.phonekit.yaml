@@ -1,12 +1,12 @@
 project: phonekit
 id: phoneki
-updated: 20261216.220416
+updated: 20261222.060517
 
 items:
   - id: phoneki-1
     name: generalize-mac-tunnel-default
     priority: P1
-    status: open
+    status: done
     title: Remove hardcoded phone IP fallback in phonekit-mac tunnel
     description: tunnel() falls back to 100.72.96.9 when phone_ip is unset in ~/.swiftbar/phonekit.conf; replace with a generic placeholder so published source carries no personal tailnet IP.
     files: [mac/src/main.rs]
@@ -46,21 +46,21 @@ items:
   - id: phoneki-6
     name: execute-hexagonal-plan
     priority: P1
-    status: open
+    status: done
     title: Execute hexagonal-completion plan t1-t10 (GitHub issues #1-#7)
     description: Approved design docs/designs/2026-12-12-hexagonal-completion-design.md; plan .ctx/godmode/plans/2026-12-12-hexagonal-completion.md ingested as godmode tasks t1-t10 (next runnable t1). Covers domain/infra module splits, 5 new ports, 6 services, constructor injection, HttpServer extraction, Content-Length body read.
     files: [docs/designs/2026-12-12-hexagonal-completion-design.md, .ctx/godmode/plans/2026-12-12-hexagonal-completion.md]
   - id: phoneki-7
     name: approve-testing-workspace-designs
     priority: P2
-    status: open
+    status: done
     title: Review and approve testing + workspace-followups design docs, then plan milestones 2-3
     description: docs/designs/2026-12-12-testing-dimensions-design.md (issues #8-#14) and docs/designs/2026-12-12-workspace-followups-design.md (issues #15-#16) written but not yet approved; user approved hexagonal design only on 2026-12-12. On approval, run writing-plans + ingest for each.
     files: [docs/designs/2026-12-12-testing-dimensions-design.md, docs/designs/2026-12-12-workspace-followups-design.md]
   - id: phoneki-8
     name: workspace-branch-ci-green
     priority: P1
-    status: open
+    status: done
     title: Push feat/rust-workspace and get first CI run green, then open PR to main
     description: Workspace restructure, stubs, designs and plan on feat/rust-workspace are uncommitted and never compiled (local cargo barred by CLAUDE.md; only taskit check fmt + manifest parsing verified). Push branch, fix CI fmt/clippy/nextest failures in stub tests, regenerate and commit Cargo.lock, open PR.
     files: [Cargo.toml, .github/workflows/ci.yml]
@@ -80,6 +80,17 @@ items:
     files: [dotfiles-seed/manifest.toml, crates/phonekit-infra/src/dotfiles/mod.rs]
 
 log:
+  - date: 20261222.060517
+    session: 5
+    summary: >-
+      Completed the three design milestones end-to-end: hexagonal completion
+      (#1-#7), testing dimensions (#8-#14) and workspace follow-ups (#15-#16),
+      all closed with green CI. Only #11 stays open, for the live on-device
+      BatteryProbe run. Edition 2024 with a committed Cargo.lock and --locked
+      CI, nightly fuzz workflow (it found and fixed a non-finite GPX
+      coordinate crash), proptest suite, verified Kani proofs, binary-spawn
+      integration tests, seeded permanent regression suite and a cargo-deny
+      policy job. phoneki-6/7/8 reconciled as done.
   - date: 20261216.220416
     session: 4
     summary: >-

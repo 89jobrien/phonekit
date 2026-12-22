@@ -13,28 +13,33 @@ network, and HTTP live in this crate and nowhere else.
 One module per external system (`src/lib.rs` keeps shared helpers and
 re-exports):
 
-| Module              | Contents                                                                                                                |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `bringup.rs`        | `phonekit up` planner + executor (wake-lock, runsvdir, `sv up`, healthz)                                                |
-| `config_store/`     | `FileConfigStore` (`ConfigStore`): `~/.phonekit.toml`, legacy `.conf` fallback, atomic saves                            |
-| `dotfiles/`         | `Dotfiles`: snapshot manifest/paths load, observe, apply, export, secrets; `bootstrap` wrappers                         |
-| `exif/`             | `KamadakExifExtractor` (`ExifExtractor`)                                                                                |
-| `fs/`               | scan, append, hashing, quarantine, rotation, audit; `FilesystemScanner` (`DirectoryScanner`)                            |
-| `http/`             | `HttpServer` (`serve`): status page, gallery/thumbnails, map + tile proxy, OwnTracks ingest, check-ins, settings, hooks |
-| `location/`         | OwnTracks/GPX/Termux location sources; `FileLocationHistory` (`LocationHistory`)                                        |
-| `location_store.rs` | SQLite store: shared schema, phone outbox, Mac `/events` push                                                           |
-| `ops/`              | git bundle backups, log shipping, bandwidth test, QR PNG, storage rows, network addresses                               |
-| `rsync/`            | `RsyncPhotoSync` (`PhotoSync`): rsync over tailnet SSH to the Mac                                                       |
-| `status/`           | probe collection; `TermuxStatusSource` (`StatusSource`)                                                                 |
-| `termux/`           | `TermuxBatteryProbe` (`BatteryProbe`), clipboard (file-store fallback), Termux:API location                             |
-| `tiles/`            | mbtiles packs, disk cache, tile fetch, content-type sniffing                                                            |
+| Module              | Contents                                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `bringup.rs`        | `phonekit up`: wake-lock, runsvdir, `sv up`, `/healthz` verification                                          |
+| `config_store/`     | `FileConfigStore`: `~/.phonekit.toml`, legacy `.conf` fallback, atomic saves                                  |
+| `dotfiles/`         | `Dotfiles`: snapshot manifest/paths, observe, apply, export, age secrets; `bootstrap` wrappers                |
+| `exif/`             | EXIF dates and dimensions from images (kamadak-exif)                                                          |
+| `fs/`               | scans, appends, blake3 hashing, quarantine moves, rotation, audit log                                         |
+| `http/`             | `HttpServer`: status page, gallery/thumbnails, map + tile proxy, OwnTracks ingest, check-ins, settings, hooks |
+| `location/`         | OwnTracks/GPX/Termux location sources; history file access                                                    |
+| `location_store.rs` | SQLite store: shared schema, phone outbox, Mac `/events` push                                                 |
+| `ops/`              | git bundle backups, log shipping, bandwidth test, QR PNG, storage rows, network addresses                     |
+| `rsync/`            | `RsyncPhotoSync`: rsync over tailnet SSH to the Mac                                                           |
+| `status/`           | live probes (battery, disk, uptime, services, Syncthing, tails)                                               |
+| `termux/`           | battery probe, clipboard (file-store fallback), Termux:API location                                           |
+| `tiles/`            | mbtiles packs, disk cache, tile fetch from OSM, content-type sniffing                                         |
 
-## Design & tests
+## How adapters behave
 
-- Designs: `docs/designs/2026-12-12-hexagonal-completion-design.md`,
-  `docs/designs/2026-12-16-phone-dotfiles-design.md`
-- Conformance suites for the ports live in `tests/conformance_battery_probe.rs`
-  and `tests/conformance_photo_sync.rs` (fake-first; live arms are `#[ignore]`d)
-- `dotfiles/` tests cover manifest/paths parsing, observe states, denylist
-  matching, atomic copy, apply, snapshot export + review gate, and the
-  `dotfiles-seed/` fixture parsing
+Each adapter shells out to Termux/Unix binaries (`pkg`, `sv`, `rsync`,
+`ssh`, `age`, `git`, `termux-*`) or touches files under `$HOME`/`$PREFIX`;
+nothing here holds business rules. Missing binaries degrade instead of
+crashing (a probe returns `None`/`Err` and the page renders what it has),
+which is what lets the same binary run on a Mac for development.
+
+`Dotfiles` copies files atomically (temp + rename) and never symlinks:
+phonekit rewrites `~/.phonekit.toml` by rename, which would silently
+detach a symlink. Apply is convergent-only: it never deletes files, and
+every entry point supports a dry run.
+
+Designs: `docs/designs/` in the workspace root.

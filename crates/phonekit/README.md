@@ -34,16 +34,19 @@ phonekit logship
 phonekit clean
 ```
 
-Runs under termux-services (`runsv`) as `phonekit-watch` /
-`phonekit-serve` on the phone; the macOS companion crate
-(`phonekit-mac`) operates it (deploy, provision, tunnel, doctor, smoke
-checks).
+## How it runs on the phone
 
-## Design & tests
+- `phonekit-watch` and `phonekit-serve` are runit units under
+  `$PREFIX/var/service`, supervised by termux-services (`runsvdir`).
+- Termux:Boot runs `~/.termux/boot/phonekit.sh` (wake-lock + detached
+  runsvdir) so the stack returns after a reboot.
+- Samsung can freeze the Termux uid in the background; `phonekit up`
+  revives wake-lock, supervision, units, and verifies `/healthz` in one
+  step.
+- `phonekit serve` binds `serve_addr` from `~/.phonekit.toml` (the tailnet
+  IP) and logs to `$HOME/phonekit-*.log` when spawned detached.
+- `bootstrap`/`dotfiles` converge or capture the phone against the private
+  dotfiles repo (see `dotfiles-seed/README.md`).
 
-- Designs: `docs/designs/2026-12-12-hexagonal-completion-design.md`,
-  `docs/designs/2026-12-16-phone-dotfiles-design.md`
-- Binary-level tests: `tests/integration_serve.rs` (serve wiring with a
-  temp HOME and ephemeral port), `tests/route_policy.rs` (default-deny
-  posture: POST-only hooks, 404 for unrouted/traversal paths, settings
-  round-trip), and `tests/regression.rs` (permanent fixed-bug suite)
+The macOS companion (`phonekit-mac`) operates the phone remotely: deploy,
+provision, tunnel, doctor, smoke.

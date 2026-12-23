@@ -5,6 +5,43 @@ runs in Termux on Android, plus a macOS companion for operating it. Built for
 a Galaxy S25 living in an RV — status page with map, photo pipeline, location
 logging, and everything reachable over Tailscale.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Phone["Phone · Termux"]
+    CLI["phonekit CLI<br/>composition root"]
+    SERVE["HTTP server<br/>phone :8399"]
+    WATCH["Watch loop<br/>DCIM · battery · GPS"]
+    DOMAIN["phonekit-domain<br/>ports + pure rules"]
+    INFRA["phonekit-infra<br/>adapters"]
+    OUTBOX[("Phone outbox<br/>~/phonekit.db")]
+    CLI --> SERVE
+    CLI --> WATCH
+    SERVE --> DOMAIN
+    WATCH --> INFRA
+    INFRA --> OUTBOX
+    INFRA -. "implements ports" .-> DOMAIN
+  end
+
+  subgraph Mac["Mac"]
+    INGEST["Mac ingest<br/>:8401 /events"]
+    COMPANION["phonekit-mac<br/>mirror · doctor · deploy"]
+    STORE[("Mac store<br/>canonical SQLite")]
+    INGEST --> STORE
+    STORE --> COMPANION
+  end
+
+  OUTBOX -- "POST /events" --> INGEST
+  COMPANION -- "tailnet SSH / nc" --> SERVE
+  COMPANION -- "cross-compile + deploy" --> CLI
+```
+
+The two SQLite databases have a single writer each and are never
+Syncthing-synced: phone location rows are pushed to the Mac's `/events`
+endpoint and marked synced only after a 200. The Mac mirror keeps serving
+last-known state when Termux is killed.
+
 ## Crates
 
 | Crate                                   | Runs on          | What it does                                                                       |
